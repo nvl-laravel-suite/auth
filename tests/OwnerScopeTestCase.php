@@ -75,10 +75,6 @@ abstract class OwnerScopeTestCase extends OwnershipTestCase
     protected function setUp(): void
     {
         $this->originalMorphMap = Relation::morphMap();
-        if (in_array('sqlite-trigger-removal', $this->groups(), true)
-            && getenv('NVL_OWNERSHIP_TEST_DRIVER') === 'pgsql') {
-            $this->markTestSkipped('SQLite trigger-removal path; native writes and race tests cover PostgreSQL.');
-        }
         parent::setUp();
         if (! $this->hasRetainedOwnershipSchema()) {
             foreach (glob(__DIR__.'/../database/migrations/*.php') ?: [] as $path) {

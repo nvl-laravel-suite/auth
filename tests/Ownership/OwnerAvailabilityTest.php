@@ -92,8 +92,22 @@ it('rechecks native RBAC pivot constraints before entering another owner scope',
     $connection = (new Role)->getConnection();
     $runner = app(OwnershipRunner::class);
     $runner->run(Company::query()->findOrFail(7), Actor::query()->findOrFail(1), static fn () => true);
-    foreach ($connection->table('sqlite_master')->where('type', 'trigger')->where('tbl_name', 'nvl_auth_model_has_roles')->get() as $trigger) {
-        $connection->statement('DROP TRIGGER '.$connection->getQueryGrammar()->wrap($trigger->name));
+    $table = 'nvl_auth_model_has_roles';
+    $grammar = $connection->getQueryGrammar();
+    $postgres = $connection->getDriverName() === 'pgsql';
+    $triggers = $postgres
+        ? $connection->select(
+            'SELECT tgname AS name FROM pg_catalog.pg_trigger WHERE tgrelid = pg_catalog.to_regclass(?) AND NOT tgisinternal',
+            [$grammar->wrapTable($table)],
+        )
+        : $connection->table('sqlite_master')->where('type', 'trigger')->where('tbl_name', $table)->get();
+    expect($triggers)->not->toBeEmpty();
+    foreach ($triggers as $trigger) {
+        $statement = 'DROP TRIGGER '.$grammar->wrap($trigger->name);
+        if ($postgres) {
+            $statement .= ' ON '.$grammar->wrapTable($table);
+        }
+        $connection->statement($statement);
     }
     expect(fn () => $runner->run(Company::query()->findOrFail(8), Actor::query()->findOrFail(1), static fn () => true))->toThrow(OwnershipException::class);
-})->group('fresh-adoption', 'sqlite-trigger-removal');
+})->group('fresh-adoption');
