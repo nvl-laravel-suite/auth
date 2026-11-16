@@ -5,6 +5,14 @@ All notable changes to `nvl/auth` are documented here.
 
 ## [Unreleased]
 
+## [7.1.0] - 2026-11-16
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- adoption flow, PostgreSQL proof, release health and 7.2 floors
+<!-- NVL GENERATED CHANGES END -->
+
 ## [7.0.5] - 2026-11-13
 
 ### Fixed
