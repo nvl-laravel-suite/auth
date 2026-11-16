@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Nvl\Auth\Enums;
 
-/** Enumerates the narrow central-identity operations admitted with Tenancy enabled. */
+/** Enumerates the owner-independent central identity operations admitted by their Auth feature. */
 enum AuthIdentityOperation: string
 {
     case Impersonation = 'impersonation';
