@@ -180,8 +180,6 @@ final class FeatureManifest
                 AuthFeature::Sessions,
                 [FeatureOperation::Read, FeatureOperation::Use, FeatureOperation::Revoke],
                 [AuthFeature::Authentication],
-                ['public' => 'tenant_intents'],
-                ['public' => ['tenant_intents.complete']],
             ),
             new FeatureDefinition(
                 AuthFeature::ApiTokens,

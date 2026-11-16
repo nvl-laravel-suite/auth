@@ -17,7 +17,6 @@ with `nvl.auth.` and response envelopes use `data`, `code`, and `message`.
 | `POST security-codes/verify` | `public.security_codes.verify` | security codes/use |
 | `POST security-codes/authentication` | `public.security_codes.authentication.request` | security codes + sessions/issue |
 | `POST security-codes/authentication/verify` | `public.security_codes.authentication.verify` | security codes + sessions/use |
-| `POST tenant-intents/complete` | `public.tenant_intents.complete` | configured-guard session; empty body; sessions/use |
 | `POST invitations/accept` | `public.invitations.accept` | invitations/use |
 | `POST passkeys/authentication/options` | `public.passkeys.authentication.options` | passkeys/use |
 | `POST passkeys/authentication` | `public.passkeys.authentication.finish` | passkeys/use |
@@ -86,13 +85,11 @@ All package responses, including errors, set `Cache-Control: no-store, private`,
 `Pragma: no-cache`, `Referrer-Policy: no-referrer`, and
 `X-Content-Type-Options: nosniff`.
 
-## Tenant surface
+## Owner-scoped surface
 
-With tenancy active, account routes expose membership discovery and tenant-bound
-API-token lifecycle; management routes expose tenant member and access lifecycle.
-The resolved tenant is middleware-owned and never accepted from a writable body
-field. Invitation acceptance additionally requires recipient proof and returns
-only the accepted membership/result projection. Principal, client, permission
-vocabulary, and central identity endpoints remain global/platform surfaces.
-Tenant-bound bearer admission rejects missing context, tenant mismatch, suspended
-or revoked membership, and tokens issued before adoption.
+With `nvl-auth.ownership.scoped` enabled, management membership routes and account
+API-token routes additionally pass `EnsureAuthOwnerAccess`, which revalidates the
+authenticated principal inside the admitted native owner scope and answers 404
+otherwise. The owner is resolved by Ownership and never accepted from a writable
+body field. Principal, client, permission vocabulary, and central identity
+endpoints remain global surfaces.

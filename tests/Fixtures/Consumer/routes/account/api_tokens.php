@@ -5,14 +5,8 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Nvl\Auth\Tests\Fixtures\Consumer\Http\Controllers\Account\ApiTokenController;
 use Nvl\Auth\Tests\Fixtures\Consumer\Http\Middleware\EnsureAuthOwnerAccess;
-use Nvl\Auth\Tests\Fixtures\Consumer\Http\Middleware\EnsureAuthTenantAccess;
-use Nvl\Tenancy\Http\Middleware\RequireTenantMembership;
 
-$tenantAdmission = config('nvl-auth.ownership.scoped') === true
-    ? [EnsureAuthOwnerAccess::class]
-    : (config('nvl-tenancy.enabled') === true ? [EnsureAuthTenantAccess::class, RequireTenantMembership::class] : []);
-
-Route::middleware($tenantAdmission)->group(function (): void {
+Route::middleware(config('nvl-auth.ownership.scoped') === true ? [EnsureAuthOwnerAccess::class] : [])->group(function (): void {
     Route::get('api-tokens', [ApiTokenController::class, 'index'])
         ->middleware('nvl.auth.feature:api_tokens,read')
         ->name('api_tokens.index');

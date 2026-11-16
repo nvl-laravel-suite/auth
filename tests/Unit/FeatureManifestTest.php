@@ -53,16 +53,25 @@ it('keeps native feature contracts and consumer route fixtures aligned', functio
     foreach ($configuration['features'] as $settings) {
         expect($settings['enabled'])->toBeBool()->and($settings['settings'])->toBeArray()->and($settings)->not->toHaveKey('routes');
     }
-    foreach (app(Nvl\Auth\Tests\Fixtures\Consumer\FeatureManifest::class)->definitions() as $definition) {
+    $consumerDefinitions = app(Nvl\Auth\Tests\Fixtures\Consumer\FeatureManifest::class)->definitions();
+    $declaredRouteFiles = [];
+    foreach ($consumerDefinitions as $definition) {
         foreach ($definition->routeFamilies as $surface => $family) {
+            $declaredRouteFiles[] = "{$surface}/{$family}.php";
             $contents = file_get_contents(dirname(__DIR__)."/Fixtures/Consumer/routes/{$surface}/{$family}.php");
-            expect($contents)->toBeString();
+            expect($contents)->toBeString()->not->toContain('Tenancy')->not->toContain('nvl-tenancy');
             preg_match_all("/->name\\('([^']+)'\\)/", $contents, $routeNames);
             expect($routeNames[1] ?? [])->toBe($definition->routeNames[$surface]);
         }
         $native = $definitions[$definition->feature->value];
         expect($native->operations)->toBe($definition->operations)->and($native->managementAbilities)->toBe($definition->managementAbilities);
     }
+    $routeRoot = dirname(__DIR__).'/Fixtures/Consumer/routes/';
+    $routeFiles = array_map(static fn (string $path): string => substr($path, strlen($routeRoot)), glob($routeRoot.'*/*.php') ?: []);
+    sort($declaredRouteFiles);
+    sort($routeFiles);
+    expect($routeFiles)->toBe($declaredRouteFiles)
+        ->and($consumerDefinitions[AuthFeature::Sessions->value]->routeFamilies)->toBe([]);
 });
 
 it('rejects the former scalar feature configuration with an actionable error', function (): void {
