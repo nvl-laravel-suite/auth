@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\User;
+use Nvl\Auth\Support\ModelKey;
 
 /**
  * Resolves configured package principals consistently, including restoration flows.
@@ -48,7 +49,7 @@ final readonly class UserLocator
             throw new AuthException('principal_unavailable', 'The principal is unavailable.', 404);
         }
 
-        return $this->query($withTrashed)->whereKey($identifier)->firstOrFail();
+        return ModelKey::where($this->query($withTrashed), $identifier)->firstOrFail();
     }
 
     /**

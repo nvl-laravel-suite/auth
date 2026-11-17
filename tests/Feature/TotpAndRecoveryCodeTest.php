@@ -82,7 +82,7 @@ it('reads subject scoped totp lifecycle counts without decrypting secrets or cha
         ->and(AuthAudit::query()->count())->toBe($audits);
     $credentialQueries = array_values(array_filter($queries, static fn (string $query): bool => str_contains($query, (new TotpCredential)->getTable())));
     expect($credentialQueries)->toHaveCount(1)
-        ->and($credentialQueries[0])->not->toContain('secret', 'select *');
+        ->and($credentialQueries[0])->not->toContain('secret')->not->toContain('select *');
 });
 
 it('denies totp security state when its feature or dependency is disabled', function (string $key): void {

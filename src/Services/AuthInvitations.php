@@ -31,6 +31,7 @@ use Nvl\Auth\Models\Invitation;
 use Nvl\Auth\Models\User;
 use Nvl\Auth\Pipelines\AuthPipeline;
 use Nvl\Auth\Support\AuthInstantCast;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\Support\UniqueViolation;
 use Nvl\Auth\ValueObjects\AuthDeliveryRequest;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
@@ -236,7 +237,7 @@ final readonly class AuthInvitations
             default => null,
         };
 
-        return $query->latest()->paginate($filters['per_page'] ?? max(1, min($perPage, 100)));
+        return $query->latest()->orderByDesc('id')->paginate($filters['per_page'] ?? max(1, min($perPage, 100)));
     }
 
     /**
@@ -267,7 +268,7 @@ final readonly class AuthInvitations
         $connection = (new Invitation)->getConnectionName();
         DB::connection($connection)->transaction(function () use ($failureCode, $invitationId, $messageId, $occurredAt, $status): void {
             /** @var Invitation|null $invitation */
-            $invitation = $this->boundary->query(Invitation::query(), 'auth.invitations')->lockForUpdate()->find($invitationId);
+            $invitation = ModelKey::where($this->boundary->query(Invitation::query(), 'auth.invitations'), $invitationId)->lockForUpdate()->first();
             if (! $invitation instanceof Invitation) {
                 throw new AuthException('invitation_unavailable', 'The invitation is unavailable.', 404);
             }
@@ -413,7 +414,7 @@ final readonly class AuthInvitations
 
         return DB::connection($connection)->transaction(function () use ($authority, $connection, $context, $identifier, $locale): array {
             /** @var Invitation $locked */
-            $locked = $this->boundary->query(Invitation::query(), 'auth.invitations')->lockForUpdate()->findOrFail($identifier);
+            $locked = ModelKey::where($this->boundary->query(Invitation::query(), 'auth.invitations'), $identifier)->lockForUpdate()->firstOrFail();
             $actor = $this->mutations->authorize($authority, 'nvl.auth.invitations.resend', $locked);
             if (! $locked->isUsable()) {
                 throw new AuthException('invitation_unavailable', 'The invitation is no longer active.', 410);
@@ -456,7 +457,7 @@ final readonly class AuthInvitations
 
         return DB::connection($connection)->transaction(function () use ($authority, $connection, $identifier): Invitation {
             /** @var Invitation $locked */
-            $locked = $this->boundary->query(Invitation::query(), 'auth.invitations')->lockForUpdate()->findOrFail($identifier);
+            $locked = ModelKey::where($this->boundary->query(Invitation::query(), 'auth.invitations'), $identifier)->lockForUpdate()->firstOrFail();
             $actor = $this->mutations->authorize($authority, 'nvl.auth.invitations.revoke', $locked);
             if ($locked->revoked_at === null && $locked->accepted_at === null) {
                 $locked->forceFill(['active_key' => null, 'revoked_at' => CarbonImmutable::now('UTC')])->save();

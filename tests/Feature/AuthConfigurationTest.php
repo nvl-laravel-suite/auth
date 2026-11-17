@@ -247,7 +247,7 @@ it('renders an embedded application overlay and writes only after explicit confi
         $contents = $preview['contents'] ?? '';
 
         expect($contents)
-            ->toContain("'delivery' => 'host'")->not->toContain("'routes'", "'http'")
+            ->toContain("'delivery' => 'host'")->not->toContain("'routes'")->not->toContain("'http'")
             ->toContain("'enabled' => false", TestUser::class)
             ->toContain("'invitations' => ['enabled' => true]")
             ->toContain("'audit' => ['enabled' => false]")

@@ -16,9 +16,11 @@ use Nvl\Auth\Services\AuthPermissions;
 use Nvl\Auth\Services\AuthRoles;
 use Nvl\Auth\Services\DenySystemMutationAccess;
 use Nvl\Auth\Services\PrincipalEmailIdentity;
+use Nvl\Auth\Tests\Fixtures\ConfigurableRoleTemplates;
 use Nvl\Auth\Tests\Fixtures\HostRbacPrincipal;
 use Nvl\Auth\Tests\Fixtures\TestPermissionCatalog;
 use Nvl\Auth\Tests\Fixtures\TestRoleTemplates;
+use Nvl\Auth\ValueObjects\RoleTemplate;
 use Nvl\Auth\ValueObjects\SystemMutationContext;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -232,3 +234,20 @@ it('assigns host principal RBAC while principal management is disabled', functio
         && $event->operation === 'roles_synchronized'
         && $event->metadata['system']['correlation_id'] === 'candidate-123');
 });
+
+it('rejects role template hierarchy cycles without committing any template role', function (array $templates): void {
+    ConfigurableRoleTemplates::$roles = $templates;
+    config()->set('nvl-auth.features.rbac.services.role_templates', [ConfigurableRoleTemplates::class]);
+    $actor = $this->user();
+
+    try {
+        expect(fn () => app(AuthRoles::class)->synchronizeTemplates($actor))->toThrow(AuthException::class)
+            ->and(Role::query()->count())->toBe(0)
+            ->and(Role::query()->whereColumn('parent_id', 'id')->exists())->toBeFalse();
+    } finally {
+        ConfigurableRoleTemplates::$roles = [];
+    }
+})->with([
+    'self parent' => [[new RoleTemplate(key: 'loop', permissions: [], parentRole: 'loop')]],
+    'two role cycle' => [[new RoleTemplate(key: 'alpha', permissions: [], parentRole: 'beta'), new RoleTemplate(key: 'beta', permissions: [], parentRole: 'alpha')]],
+]);

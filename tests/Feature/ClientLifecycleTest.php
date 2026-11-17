@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\AuthAudit;
 use Nvl\Auth\Models\AuthClientSession;
@@ -60,4 +61,15 @@ it('requires configured origins and rejects correlations for inactive clients', 
 
     expect(fn () => app(AuthClients::class)->recordSession($client, 'session-id'))
         ->toThrow(AuthException::class, 'unavailable');
+});
+
+it('treats a malformed client identifier as an unavailable session without aborting the caller transaction', function (): void {
+    $actor = $this->user('touch@example.test');
+    $client = app(AuthClients::class)->create($actor, ['name' => 'Portal', 'surface' => 'web', 'baseUrl' => 'https://portal.example.test', 'returnPaths' => ['/home'], 'allowedOrigins' => ['https://portal.example.test']]);
+    app(AuthClients::class)->recordSession($client, 'host-session-id', $actor);
+
+    DB::connection($client->getConnectionName())->transaction(function () use ($client): void {
+        expect(fn () => app(AuthClients::class)->touchSession('not-a-uuid', 'host-session-id'))->toThrow(AuthException::class, 'unavailable')
+            ->and(app(AuthClients::class)->touchSession($client->identifier(), 'host-session-id')->client_id)->toBe($client->identifier());
+    });
 });

@@ -9,6 +9,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Nvl\Auth\Contracts\MembershipPrincipalResolver;
 use Nvl\Auth\Exceptions\AuthException;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\ValueObjects\SubjectReference;
 
 /**
@@ -27,7 +28,7 @@ final readonly class EloquentMembershipPrincipalResolver implements MembershipPr
         if ($reference->type !== $model->getMorphClass()) {
             throw new AuthException('membership_principal_unavailable', 'The membership principal is unavailable.', 404);
         }
-        $query = $class::query()->where($model->getKeyName(), $reference->identifier);
+        $query = ModelKey::where($class::query(), $reference->identifier);
         if ($lock) {
             $query->lockForUpdate();
         }

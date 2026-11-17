@@ -21,7 +21,7 @@ it('exposes the complete configured Eloquent RBAC principal adapter', function (
     $principal = $this->user('rbac-consumer@example.test');
     $access = new EloquentRbacPrincipalAccess;
 
-    expect($access->find($principal))->toBe($principal)
+    expect($access->find($principal)->is($principal))->toBeTrue()
         ->and($access->find((string) $principal->getKey())->is($principal))->toBeTrue()
         ->and($access->identifier($principal))->toBe((string) $principal->getKey())
         ->and($access->connectionName($principal))->toBe($principal->getConnectionName());

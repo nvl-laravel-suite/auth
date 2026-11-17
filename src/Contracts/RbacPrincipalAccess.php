@@ -14,7 +14,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 interface RbacPrincipalAccess
 {
     /**
-     * Resolve a host principal instance or identifier.
+     * Resolve the persisted host principal for an instance or identifier; callers authorize the returned principal.
      */
     public function find(Authenticatable|string $principal): Authenticatable;
 

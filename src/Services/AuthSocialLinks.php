@@ -17,6 +17,7 @@ use Nvl\Auth\Events\AccountSecurityChanged;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\SocialIdentity;
 use Nvl\Auth\Pipelines\AuthPipeline;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 use Nvl\Auth\ValueObjects\AuthPipelineContext;
 use Nvl\Auth\ValueObjects\ExternalIdentity;
@@ -65,7 +66,7 @@ final readonly class AuthSocialLinks
             $this->security->lock($subject);
             $this->security->lockChallenges($subject);
             $reference = SubjectReference::fromAuthenticatable($subject);
-            $link = SocialIdentity::query()->whereKey($identityId)->lockForUpdate()->first();
+            $link = ModelKey::where(SocialIdentity::query(), $identityId)->lockForUpdate()->first();
             if ($link === null || $link->subject_type !== $reference->type || $link->subject_id !== $reference->identifier) {
                 throw new AuthException('social_identity_unavailable', 'The social identity is unavailable.', 422);
             }

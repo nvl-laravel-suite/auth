@@ -24,6 +24,7 @@ final readonly class RbacSynchronizer
         private PermissionCatalogRegistry $catalog,
         private RoleTemplateRegistry $templates,
         private AuthModelRegistry $models,
+        private RoleHierarchy $hierarchy,
     ) {}
 
     /** Resolve the single storage source required by role-permission mutations. */
@@ -87,6 +88,7 @@ final readonly class RbacSynchronizer
             $role = $roleClass::findOrCreate($mutation['name'], $guard);
 
             if ($role instanceof Role) {
+                $this->hierarchy->assertParentAllowed($role, $parent instanceof Role ? $parent : null);
                 $attributes = ['name' => $mutation['name'], 'display_name' => $mutation['displayName'], 'description' => $mutation['description'], 'parent_id' => $mutation['parentId'], 'priority' => $mutation['priority'], 'system' => $mutation['system'], 'metadata' => $mutation['metadata']];
                 $attributes['is_system'] = $attributes['system'];
                 unset($attributes['system']);

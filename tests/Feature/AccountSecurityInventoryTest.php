@@ -58,7 +58,7 @@ it('returns only usable owned authentication methods without credentials', funct
     Passkey::factory()->forSubject($user)->create(['subject_type' => $user->getMorphClass(), 'revoked_at' => now()]);
     $state = app(AuthAccountSecurity::class)->state($user);
     expect($state['hasPassword'])->toBeTrue()->and($state['passkeys'])->toHaveCount(1)->and($state['passkeys'][0]['id'])->toBe($passkey->identifier());
-    expect(json_encode($state))->not->toContain('public_key', 'credential_id', 'secret', 'password_hash');
+    expect(json_encode($state))->not->toContain('public_key')->not->toContain('credential_id')->not->toContain('secret')->not->toContain('password_hash');
 });
 
 it('rejects final primary removal and foreign credential identifiers under the native lock', function (): void {

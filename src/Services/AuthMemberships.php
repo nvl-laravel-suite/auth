@@ -20,6 +20,7 @@ use Nvl\Auth\Models\Membership;
 use Nvl\Auth\Models\OwnerMembership;
 use Nvl\Auth\Models\OwnerMembershipLock;
 use Nvl\Auth\Support\LiteralSearch;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Auth\ValueObjects\SystemMutationContext;
 use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
@@ -187,7 +188,7 @@ final readonly class AuthMemberships
     {
         $id = $membership instanceof Membership ? $membership->getKey() : $membership;
 
-        return $this->query()->whereKey($id)->when($lock, static fn (Builder $query) => $query->lockForUpdate())->first() ?? throw new OwnershipViolation('The membership is unavailable in this owner.');
+        return ModelKey::where($this->query(), $id)->when($lock, static fn (Builder $query) => $query->lockForUpdate())->first() ?? throw new OwnershipViolation('The membership is unavailable in this owner.');
     }
 
     /** @return Builder<OwnerMembership> */
@@ -240,7 +241,7 @@ final readonly class AuthMemberships
             LiteralSearch::contains($query, ['subject_id', 'subject_type'], trim($search));
         }
 
-        return $query->orderBy('created_at')->paginate(max(1, min($perPage, $this->configuration->positiveInteger('features.memberships.settings.maximum_per_page', 100))));
+        return $query->orderBy('created_at')->orderBy('id')->paginate(max(1, min($perPage, $this->configuration->positiveInteger('features.memberships.settings.maximum_per_page', 100))));
     }
 
     /** Revoke only after the owning status transition rechecks last-owner containment. */

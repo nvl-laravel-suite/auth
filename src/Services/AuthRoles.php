@@ -118,6 +118,7 @@ final readonly class AuthRoles
     public function duplicate(Authenticatable $actor, Role|string $role, string $name, ?string $displayName = null): Role
     {
         $this->features->assertAllowed(AuthFeature::Rbac, FeatureOperation::Issue);
+        $this->validateDuplicateRole($name, $displayName);
         $this->authorization->authorize($actor, 'nvl.auth.rbac.manageRoles');
         $source = $this->entities->role($role)->load('permissions');
         $class = $this->models->roleClass();
@@ -249,9 +250,9 @@ final readonly class AuthRoles
         $this->features->assertAllowed(AuthFeature::Rbac, FeatureOperation::Update);
         $data = $this->validateSyncUserRoles($data);
         $ability = 'nvl.auth.users.manageAccess';
+        $user = $this->principals->find($user);
         $actor = $this->syncUserRolesAuthorization->authorize($authority, $ability, $user);
         $metadata = $this->syncUserRolesAuthorization->metadata($authority);
-        $user = $this->principals->find($user);
 
         return DB::connection($this->principals->connectionName($user))->transaction(function () use ($actor, $data, $metadata, $user): Authenticatable {
             $this->rbac->syncRoles($user, $data['roles'], $metadata);
@@ -288,6 +289,17 @@ final readonly class AuthRoles
         }
 
         return $data;
+    }
+
+    /** Apply the ordinary role name and display name bounds to a duplicate. */
+    private function validateDuplicateRole(string $name, ?string $displayName): void
+    {
+        if (trim($name) === '' || mb_strlen($name) > 160) {
+            throw new InvalidArgumentException('Role names must contain between one and 160 characters.');
+        }
+        if ($displayName !== null && mb_strlen($displayName) > 160) {
+            throw new InvalidArgumentException('Role display names must not exceed 160 characters.');
+        }
     }
 
     /**

@@ -3,12 +3,18 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
+use Nvl\Auth\Contracts\PasskeyCeremony;
 use Nvl\Auth\Enums\OwnerAuthenticationPurpose;
 use Nvl\Auth\Exceptions\AuthException;
+use Nvl\Auth\Models\Passkey;
 use Nvl\Auth\Models\TotpCredential;
+use Nvl\Auth\Services\AuthPasskeys;
 use Nvl\Auth\Services\EnrolledFactorAssurancePolicy;
 use Nvl\Auth\Services\OwnerAuthenticationIntents;
+use Nvl\Auth\Services\SecretHasher;
 use Nvl\Auth\Tests\Fixtures\AuthOwnerScenario;
+use Nvl\Auth\Tests\Fixtures\TestPasskeyCeremony;
+use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 
 it('binds and consumes one tenant intent once', function (): void {
     $scenario = new AuthOwnerScenario;
@@ -64,4 +70,27 @@ it('retains central enrolled MFA requirements under either ambient owner scope',
     $policy = app(EnrolledFactorAssurancePolicy::class);
     expect($scenario->run($scenario->a(), fn () => $policy->requiresSecondFactor($user)))->toBeTrue()
         ->and($scenario->run($scenario->b(), fn () => $policy->requiresSecondFactor($user)))->toBeTrue();
+});
+
+it('starts and completes an owner-bound passkey ceremony from an unresolved context', function (): void {
+    config()->set('nvl-auth.features.passkeys.enabled', true);
+    $this->app->singleton(PasskeyCeremony::class, TestPasskeyCeremony::class);
+    $scenario = new AuthOwnerScenario;
+    $user = $this->user();
+    Passkey::factory()->forSubject($user)->create(['subject_type' => $user->getMorphClass(), 'credential_id' => 'owner-credential', 'credential_id_hash' => app(SecretHasher::class)->hash('passkey-credential', 'owner-credential'), 'signature_counter' => 1]);
+    $binding = app('session.store')->getId();
+    $passkeys = app(AuthPasskeys::class);
+
+    $options = $passkeys->beginAuthentication($user, $scenario->a(), $binding, new AuthenticationRequestContext(guardName: 'web', sessionBinding: $binding));
+
+    expect(fn () => $passkeys->finishAuthentication(['ceremonyId' => $options->ceremonyId, 'response' => ['valid' => true, 'credential_id' => 'owner-credential', 'signature_counter' => 2]], $scenario->a(), 'another-browser'))
+        ->toThrow(AuthException::class, 'binding');
+
+    $completed = $passkeys->finishAuthentication(['ceremonyId' => $options->ceremonyId, 'response' => ['valid' => true, 'credential_id' => 'owner-credential', 'signature_counter' => 2]], $scenario->a(), $binding);
+
+    expect($completed['subject']->identifier)->toBe((string) $user->getKey())
+        ->and($completed['requestContext']->requestedOwner?->scopeKey())->toBe($scenario->a()->scopeKey())
+        ->and($completed['requestContext']->ownerProvider)->toBe('passkey')
+        ->and($completed['requestContext']->ownerSessionBinding)->toBe($binding)
+        ->and($completed['requestContext']->ownerIntentNonce)->toBeString();
 });

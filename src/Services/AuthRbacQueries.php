@@ -12,6 +12,7 @@ use Nvl\Auth\Contracts\MembershipPrincipalResolver;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\Permission;
 use Nvl\Auth\Models\Role;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use Nvl\Support\Ownership\Contracts\OwnershipContext;
@@ -40,7 +41,7 @@ final readonly class AuthRbacQueries
     /** Find one role of the current owner scope, optionally locking it. */
     public function role(string $id, bool $lock = false): Role
     {
-        $query = $this->roles()->whereKey($id);
+        $query = ModelKey::where($this->roles(), $id);
         if ($lock) {
             $query->lockForUpdate();
         }

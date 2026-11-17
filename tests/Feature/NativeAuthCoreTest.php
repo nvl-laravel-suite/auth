@@ -5,14 +5,21 @@ declare(strict_types=1);
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken as SanctumPersonalAccessToken;
 use Nvl\Auth\Contracts\ApiTokenManager;
 use Nvl\Auth\Contracts\AuthPipelineStage;
+use Nvl\Auth\Contracts\ImpersonationAccess;
 use Nvl\Auth\Contracts\PrincipalAttributeMapper;
+use Nvl\Auth\Contracts\RbacPrincipalAccess;
 use Nvl\Auth\Contracts\SuccessfulLoginMetadataRecorder;
 use Nvl\Auth\Enums\AuthFeature;
 use Nvl\Auth\Enums\AuthMessageType;
+use Nvl\Auth\Enums\InvitationDeliveryStatus;
 use Nvl\Auth\Enums\RecentAuthenticationPurpose;
 use Nvl\Auth\Events\AuthDeliveryRequested;
 use Nvl\Auth\Events\AuthenticationRejected;
@@ -23,18 +30,29 @@ use Nvl\Auth\Models\Invitation;
 use Nvl\Auth\Models\TotpCredential;
 use Nvl\Auth\Models\User;
 use Nvl\Auth\Results\IssuedApiToken;
+use Nvl\Auth\Services\AuthBrowserSessions;
 use Nvl\Auth\Services\AuthChallenges;
+use Nvl\Auth\Services\AuthClients;
+use Nvl\Auth\Services\AuthEmailChanges;
 use Nvl\Auth\Services\Authentication;
 use Nvl\Auth\Services\AuthenticationSessions;
+use Nvl\Auth\Services\AuthImpersonation;
 use Nvl\Auth\Services\AuthInvitations;
 use Nvl\Auth\Services\AuthMaintenance;
+use Nvl\Auth\Services\AuthRbacQueries;
+use Nvl\Auth\Services\AuthRbacReader;
+use Nvl\Auth\Services\AuthReauthentication;
 use Nvl\Auth\Services\AuthSecondFactor;
+use Nvl\Auth\Services\AuthSocialLinks;
 use Nvl\Auth\Services\AuthTokens;
+use Nvl\Auth\Services\AuthUserReader;
 use Nvl\Auth\Support\AuthInstantCast;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\Tests\Fixtures\RejectLoginStage;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 use Nvl\Auth\ValueObjects\AuthPipelineContext;
 use Nvl\Auth\ValueObjects\InvitationIssuanceContext;
+use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 use PragmaRX\Google2FA\Google2FA;
 
 it('preserves host and runtime hidden attributes alongside mapped authentication secrets', function (): void {
@@ -570,3 +588,88 @@ it('preserves the mapped password identifier in browser and token login pipeline
         ? ['method' => 'credential_login', 'remember' => true, 'identifier_name' => 'name']
         : ['method' => 'credential_login', 'stateless' => true, 'identifier_name' => 'name']);
 })->with(['browser', 'token']);
+
+it('treats malformed identifiers as not found without aborting the caller transaction', function (): void {
+    config(['nvl-auth.features.managed_sessions.enabled' => true, 'nvl-auth.features.impersonation.enabled' => true, 'nvl-auth.features.social_identities.enabled' => true, 'nvl-auth.features.invitations.enabled' => true, 'nvl-auth.features.magic_links.enabled' => true, 'nvl-auth.features.clients.enabled' => true]);
+    app()->instance(ImpersonationAccess::class, new class implements ImpersonationAccess
+    {
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void {}
+    });
+    $actor = $this->user('malformed.actor@example.test');
+    $store = app('session.store');
+    app(Authentication::class)->login(['identifier' => $actor->email, 'password' => 'correct-password'], [], auth()->guard('web'), $store);
+    $binding = $store->get(AuthBrowserSessions::bindingKey('web'));
+    $browser = app(AuthBrowserSessions::class)->admit($actor, 'web', $binding);
+    $context = new AuthenticationRequestContext(guardName: 'web', sessionBinding: $store->getId(), browserSessionId: $browser->identifier(), browserBinding: $binding);
+    $sessionProof = app(AuthReauthentication::class)->confirm($actor, ['password' => 'correct-password'], RecentAuthenticationPurpose::SessionRevocation, $context)->reveal();
+    $unlinkProof = app(AuthReauthentication::class)->confirm($actor, ['password' => 'correct-password'], RecentAuthenticationPurpose::SocialUnlink, $context)->reveal();
+    $entryPoints = [
+        'principal' => [fn () => app(AuthUserReader::class)->find($actor, 'not-a-uuid'), ModelNotFoundException::class],
+        'role' => [fn () => app(AuthRbacReader::class)->role($actor, 'not-a-uuid'), ModelNotFoundException::class],
+        'guarded role' => [fn () => app(AuthRbacReader::class)->roleAnalytics($actor, 'not-a-uuid'), ModelNotFoundException::class],
+        'permission' => [fn () => app(AuthRbacReader::class)->permission($actor, 'not-a-uuid'), ModelNotFoundException::class],
+        'owner role' => [fn () => app(AuthRbacQueries::class)->role('not-a-uuid'), 'role_identifier_not_found'],
+        'token revoke' => [fn () => expect(app(AuthTokens::class)->revoke($actor, 'not-a-uuid'))->toBeFalse(), null],
+        'token update' => [fn () => app(AuthTokens::class)->update($actor, 'not-a-uuid', ['name' => 'renamed', 'abilities' => ['profile:read']]), 'api_token_unavailable'],
+        'email change cancel' => [fn () => app(AuthEmailChanges::class)->cancel($actor, 'not-a-uuid'), null],
+        'impersonation admit' => [fn () => app(AuthImpersonation::class)->admit($actor, 'not-a-uuid', $context), 'impersonation_invalid'],
+        'impersonation revoke' => [fn () => app(AuthImpersonation::class)->revoke($actor, 'not-a-uuid', 'Withdrawn'), 'impersonation_invalid'],
+        'session revoke' => [fn () => app(AuthBrowserSessions::class)->revoke($actor, 'not-a-uuid', $sessionProof, $context), 'browser_session_invalid'],
+        'social unlink' => [fn () => app(AuthSocialLinks::class)->unlink($actor, 'not-a-uuid', $unlinkProof, $context), 'social_identity_unavailable'],
+        'invitation delivery outcome' => [fn () => app(AuthInvitations::class)->recordDeliveryOutcome('not-a-uuid', 'message-1', InvitationDeliveryStatus::Delivered, CarbonImmutable::now()), 'invitation_unavailable'],
+        'invitation resend' => [fn () => app(AuthInvitations::class)->resend('not-a-uuid', $actor), ModelNotFoundException::class],
+        'invitation revoke' => [fn () => app(AuthInvitations::class)->revoke('not-a-uuid', $actor), ModelNotFoundException::class],
+        'challenge consume' => [fn () => app(AuthChallenges::class)->consumeById(AuthFeature::MagicLinks, AuthMessageType::MagicLink, 'not-a-uuid', 'login', 'secret'), 'challenge_invalid'],
+        'client start' => [fn () => app(AuthClients::class)->start(['clientId' => 'not-a-uuid', 'flow' => 'login', 'returnPath' => '/']), 'client_unavailable'],
+        'rbac principal' => [fn () => app(RbacPrincipalAccess::class)->find('not-a-uuid'), ModelNotFoundException::class],
+    ];
+
+    $outcome = static function (callable $call): ?string {
+        try {
+            $call();
+
+            return null;
+        } catch (AuthException $exception) {
+            return $exception->responseCode();
+        } catch (Throwable $exception) {
+            return $exception::class;
+        }
+    };
+
+    $outcomes = [];
+    foreach ($entryPoints as $name => [$call]) {
+        $outcomes[$name] = DB::transaction(static fn (): array => [$outcome($call), $outcome(static fn () => $actor::query()->whereKey($actor->getKey())->sole())]);
+    }
+
+    expect($outcomes)->toBe(array_map(static fn (array $entryPoint): array => [$entryPoint[1], null], $entryPoints))
+        ->and($outcome(fn () => app(AuthImpersonation::class)->stop($actor, 'not-a-uuid', $context)))->toBe('impersonation_invalid');
+});
+
+it('admits only identifiers the model key column can hold', function (): void {
+    $integerKeyed = new SanctumPersonalAccessToken;
+    $uuidKeyed = new User;
+
+    expect(ModelKey::fits($integerKeyed, '42'))->toBeTrue()
+        ->and(ModelKey::fits($integerKeyed, 42))->toBeTrue()
+        ->and(ModelKey::fits($integerKeyed, (string) PHP_INT_MAX))->toBeTrue()
+        ->and(ModelKey::fits($integerKeyed, '9223372036854775808'))->toBeFalse()
+        ->and(ModelKey::fits($integerKeyed, 'not-a-uuid'))->toBeFalse()
+        ->and(ModelKey::fits($uuidKeyed, (string) Str::uuid()))->toBeTrue()
+        ->and(ModelKey::fits($uuidKeyed, '42'))->toBeFalse()
+        ->and(ModelKey::fits($uuidKeyed, 42))->toBeFalse();
+});
+
+it('pages principals created in the same instant by their key without duplicates or gaps', function (): void {
+    $this->freezeTime();
+    $actor = $this->user('tie.actor@example.test');
+    foreach (range(1, 4) as $index) {
+        $this->user("tie.{$index}@example.test");
+    }
+    $paged = [];
+    foreach (range(1, 3) as $page) {
+        Paginator::currentPageResolver(static fn (): int => $page);
+        $paged = [...$paged, ...app(AuthUserReader::class)->paginate($actor, perPage: 2)->pluck('id')->all()];
+    }
+
+    expect($paged)->toBe($actor::query()->orderByDesc('id')->pluck('id')->all());
+});

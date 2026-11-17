@@ -161,9 +161,9 @@ final readonly class AuthPermissions
         $this->features->assertAllowed(AuthFeature::Rbac, FeatureOperation::Update);
         $data = $this->validateSyncUserPermissions($data);
         $ability = 'nvl.auth.users.manageAccess';
+        $user = $this->principals->find($user);
         $actor = $this->syncUserPermissionsAuthorization->authorize($authority, $ability, $user);
         $metadata = $this->syncUserPermissionsAuthorization->metadata($authority);
-        $user = $this->principals->find($user);
 
         return DB::connection($this->principals->connectionName($user))->transaction(function () use ($actor, $data, $metadata, $user): Authenticatable {
             $this->rbac->syncPermissions($user, $data['permissions'], $metadata);

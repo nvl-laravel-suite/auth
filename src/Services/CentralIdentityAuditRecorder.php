@@ -53,11 +53,11 @@ final readonly class CentralIdentityAuditRecorder
         $prefixes = match ($operation) {
             AuthIdentityOperation::Login, AuthIdentityOperation::Logout => ['authentication.', 'session.', 'client.'],
             AuthIdentityOperation::Recovery, AuthIdentityOperation::Password => ['password.', 'magic_link.', 'magic_links.', 'security_code.', 'security_codes.'],
-            AuthIdentityOperation::VerifyEmail => ['email_verification.', 'email_change.'],
+            AuthIdentityOperation::VerifyEmail => ['email_verification.', 'email_change.', 'email.verified'],
             AuthIdentityOperation::Impersonation => ['impersonation.'],
             AuthIdentityOperation::Registration => ['registration.'],
             AuthIdentityOperation::Profile => ['profile.', 'account.'],
-            AuthIdentityOperation::Mfa => ['totp.', 'passkey.', 'recovery_code.'],
+            AuthIdentityOperation::Mfa => ['totp.', 'passkey.', 'recovery_code.', 'recovery_codes.'],
             AuthIdentityOperation::SocialIdentity => ['social_identity.'],
             AuthIdentityOperation::MembershipDiscovery => ['membership.discovery'],
         };

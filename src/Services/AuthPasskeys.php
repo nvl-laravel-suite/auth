@@ -193,7 +193,7 @@ final readonly class AuthPasskeys
                 return new AuthException('passkey_ceremony_invalid', 'The passkey ceremony is invalid or expired.', 422);
             }
             if ($assertion instanceof Throwable) {
-                $challenge->increment('attempts');
+                $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                 return $assertion;
             }
@@ -201,32 +201,32 @@ final readonly class AuthPasskeys
             if (! $passkey instanceof Passkey || $state?->revision !== $revision
                 || $passkey->subject_type !== $candidate->subject_type || $passkey->subject_id !== $candidate->subject_id
                 || $passkey->credential_id !== $candidate->credential_id || $passkey->public_key !== $candidate->public_key || $passkey->user_handle !== $candidate->user_handle) {
-                $challenge->increment('attempts');
+                $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                 return new AuthException('passkey_invalid', 'The passkey credential is unavailable.', 422);
             }
             if (! hash_equals($credentialId, $assertion->credentialId)) {
-                $challenge->increment('attempts');
+                $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                 return new AuthException('passkey_invalid', 'The passkey assertion was rejected.', 422);
             }
             if (($passkey->signature_counter > 0 || $assertion->signatureCounter > 0) && $assertion->signatureCounter <= $passkey->signature_counter) {
-                $challenge->increment('attempts');
+                $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                 return new AuthException('passkey_counter_regression', 'The passkey assertion was rejected.', 422);
             }
             if ($assertion->backupEligible !== $passkey->backup_eligible || $assertion->backedUp && ! $assertion->backupEligible) {
-                $challenge->increment('attempts');
+                $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                 return new AuthException('passkey_backup_state_invalid', 'The passkey assertion was rejected.', 422);
             }
             if ($this->configuration->boolean('features.passkeys.settings.require_user_verification', true) && ! $assertion->userVerified) {
-                $challenge->increment('attempts');
+                $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                 return new AuthException('passkey_user_verification_required', 'The passkey assertion was rejected.', 422);
             }
             $passkey->forceFill(['signature_counter' => $assertion->signatureCounter, 'backed_up' => $assertion->backedUp, 'last_used_at' => CarbonImmutable::now()])->save();
-            $challenge->forceFill(['consumed_at' => CarbonImmutable::now()])->save();
+            $this->records->save($challenge->forceFill(['consumed_at' => CarbonImmutable::now()]));
             $reference = new SubjectReference($passkey->subject_type, $passkey->subject_id);
             $this->audits->record('passkey.authenticated', subject: $reference, metadata: ['passkey_id' => $passkey->identifier(), 'user_verified' => $assertion->userVerified]);
 
@@ -277,17 +277,17 @@ final readonly class AuthPasskeys
                 $maximum = $this->configuration->integerBetween('features.passkeys.settings.max_credentials_per_subject', 20, 1, 100);
                 $credentialCount = Passkey::query()->where('subject_type', $reference->type)->where('subject_id', $reference->identifier)->whereNull('revoked_at')->count();
                 if ($credentialCount >= $maximum) {
-                    $challenge->increment('attempts');
+                    $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                     return new AuthException('passkey_limit_reached', 'The passkey credential limit has been reached.', 409);
                 }
                 if ($registration instanceof Throwable) {
-                    $challenge->increment('attempts');
+                    $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
 
                     return $registration;
                 }
                 $passkey = Passkey::query()->create(['subject_type' => $reference->type, 'subject_id' => $reference->identifier, 'name' => $data['name'], 'credential_id' => $registration->credentialId, 'credential_id_hash' => $this->hasher->hash('passkey-credential', $registration->credentialId), 'public_key' => $registration->publicKey, 'user_handle' => $registration->userHandle, 'signature_counter' => $registration->signatureCounter, 'transports' => $registration->transports, 'backup_eligible' => $registration->backupEligible, 'backed_up' => $registration->backedUp]);
-                $challenge->forceFill(['consumed_at' => CarbonImmutable::now()])->save();
+                $this->records->save($challenge->forceFill(['consumed_at' => CarbonImmutable::now()]));
                 $this->security->advance($subject, 'passkey_enrolled', $context);
                 $this->audits->record('passkey.enrolled', subject: $reference, actor: $subject, metadata: ['passkey_id' => $passkey->identifier()]);
 
@@ -316,7 +316,7 @@ final readonly class AuthPasskeys
             /** @var Challenge|null $challenge */
             $challenge = $this->records->query()->where('type', 'passkey_registration')->where('secret_hash', $this->hasher->hash('passkey-ceremony', $ceremonyId))->lockForUpdate()->first();
             if ($challenge instanceof Challenge && $challenge->isUsable()) {
-                $challenge->increment('attempts');
+                $this->records->save($challenge->forceFill(['attempts' => $challenge->attempts + 1]));
             }
         }, 3);
     }

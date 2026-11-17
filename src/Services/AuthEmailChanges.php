@@ -25,6 +25,7 @@ use Nvl\Auth\Models\PendingEmailChange;
 use Nvl\Auth\Models\User;
 use Nvl\Auth\Pipelines\AuthPipeline;
 use Nvl\Auth\Support\AuthInstantCast;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\Support\UniqueViolation;
 use Nvl\Auth\ValueObjects\AuthDeliveryRequest;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
@@ -120,7 +121,7 @@ final readonly class AuthEmailChanges
         $user->getConnection()->transaction(function () use ($user, $changeId): void {
             $this->security->lock($user);
             $reference = SubjectReference::fromAuthenticatable($user);
-            $pending = PendingEmailChange::query()->whereKey($changeId)->where('subject_type', $reference->type)->where('subject_id', $reference->identifier)->lockForUpdate()->first();
+            $pending = ModelKey::where(PendingEmailChange::query(), $changeId)->where('subject_type', $reference->type)->where('subject_id', $reference->identifier)->lockForUpdate()->first();
             if ($pending !== null && $pending->active_key !== null) {
                 $pending->revoked_at = CarbonImmutable::now('UTC');
                 $pending->active_key = null;

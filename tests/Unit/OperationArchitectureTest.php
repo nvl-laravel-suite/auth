@@ -102,11 +102,11 @@ it('publishes typed authentication proofs without exposing raw session establish
     foreach ([PrincipalEmailIdentity::class, PrincipalEmailIdentityAdoption::class, Authentication::class, AuthenticationSessions::class, AuthenticationRequestContext::class, AuthenticationProofs::class, AuthenticationAssurancePolicy::class, AuthenticationMethod::class, AuthenticationDestination::class, AuthenticationEvidence::class, IssuedAuthenticationProof::class] as $symbol) {
         expect($catalog)->toHaveKey($symbol);
     }
-    expect($catalog[PrincipalEmailIdentity::class]['methods'])->toContain('normalize', 'key')->not->toContain('credentials', 'brokerCredentials', 'assertReady', 'schemaReady', 'indexReady');
+    expect($catalog[PrincipalEmailIdentity::class]['methods'])->toContain('normalize', 'key')->not->toContain('credentials')->not->toContain('brokerCredentials')->not->toContain('assertReady')->not->toContain('schemaReady')->not->toContain('indexReady');
     expect($catalog[Authentication::class]['methods'])->toContain('login', 'loginWithToken', 'proveCredentials', 'proveCredentialsForToken')
-        ->and($catalog[AuthenticationSessions::class]['methods'])->toContain('establishFromProof')->not->toContain('establish', 'establishForPurpose')
-        ->and($catalog[Authentication::class]['methods'])->not->toContain('passwordProof', 'issueNativeProof')
-        ->and($catalog[AuthenticationProofs::class]['methods'])->not->toContain('recheck', 'consumeForFinalization')
+        ->and($catalog[AuthenticationSessions::class]['methods'])->toContain('establishFromProof')->not->toContain('establish')->not->toContain('establishForPurpose')
+        ->and($catalog[Authentication::class]['methods'])->not->toContain('passwordProof')->not->toContain('issueNativeProof')
+        ->and($catalog[AuthenticationProofs::class]['methods'])->not->toContain('recheck')->not->toContain('consumeForFinalization')
         ->and($catalog)->not->toHaveKeys([IssuesAuthenticationProofs::class, AuthenticationVerification::class])
         ->and((new ReflectionClass(AuthenticationEvidence::class))->hasProperty('passwordBinding'))->toBeFalse();
 

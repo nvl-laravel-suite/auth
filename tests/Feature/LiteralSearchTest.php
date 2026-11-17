@@ -62,3 +62,23 @@ it('rejects oversized compatibility role and permission filters before querying'
         ->and(fn () => $reader->permissions($actor, null, str_repeat('g', 121)))->toThrow(AuthException::class, '120 characters')
         ->and($reader->roles($actor, str_repeat('a', 160))->total())->toBe(0);
 });
+
+it('matches search text case-insensitively and literally on every driver', function (): void {
+    $actor = $this->user('case.actor@example.test');
+    $this->user('Mixed.Case_Person@Example.test')->forceFill(['name' => 'Ada LOVELACE'])->save();
+    $this->user('mixedxcase@example.test');
+    Role::query()->create(['name' => 'Billing_Admin', 'guard_name' => 'web']);
+    Role::query()->create(['name' => 'billingxadmin', 'guard_name' => 'web']);
+    Role::query()->create(['name' => 'Half%Done', 'guard_name' => 'web']);
+    Permission::query()->create(['name' => 'Reports.Export', 'guard_name' => 'web', 'group' => 'Reports']);
+    $users = app(AuthUserReader::class);
+    $rbac = app(AuthRbacReader::class);
+
+    expect($users->paginate($actor, 'ada lovelace')->pluck('email')->all())->toBe(['Mixed.Case_Person@Example.test'])
+        ->and($users->paginate($actor, 'mixed.case_')->pluck('email')->all())->toBe(['Mixed.Case_Person@Example.test'])
+        ->and($users->suggest($actor, 'MIXED.CASE')->pluck('email')->all())->toBe(['Mixed.Case_Person@Example.test'])
+        ->and($rbac->roles($actor, 'billing_')->pluck('name')->all())->toBe(['Billing_Admin'])
+        ->and($rbac->roleOptions($actor, 'half%')->pluck('name')->all())->toBe(['Half%Done'])
+        ->and($rbac->permissions($actor, 'reports.export')->pluck('name')->all())->toBe(['Reports.Export'])
+        ->and($rbac->permissionCatalog($actor, ['search' => 'REPORTS'])->pluck('name')->all())->toBe(['Reports.Export']);
+});

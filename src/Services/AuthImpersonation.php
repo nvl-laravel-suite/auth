@@ -20,6 +20,7 @@ use Nvl\Auth\Models\AuthAudit;
 use Nvl\Auth\Models\BrowserSession;
 use Nvl\Auth\Models\Impersonation;
 use Nvl\Auth\Pipelines\AuthPipeline;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\Support\SubjectReferences;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 use Nvl\Auth\ValueObjects\AuthPipelineContext;
@@ -95,7 +96,7 @@ final readonly class AuthImpersonation
     {
         $this->features->assertAllowed(AuthFeature::Impersonation, FeatureOperation::Use);
         $reference = SubjectReference::fromAuthenticatable($actor);
-        $snapshot = Impersonation::query()->whereKey($impersonationId)->where('actor_type', $reference->type)->where('actor_id', $reference->identifier)->first();
+        $snapshot = ModelKey::where(Impersonation::query(), $impersonationId)->where('actor_type', $reference->type)->where('actor_id', $reference->identifier)->first();
         $target = $snapshot === null ? null : $this->subjects->resolve(new SubjectReference($snapshot->effective_subject_type, $snapshot->effective_subject_id));
         if ($snapshot === null || $target === null) {
             throw $this->invalid();
@@ -139,7 +140,7 @@ final readonly class AuthImpersonation
         }
 
         return $browser->getConnection()->transaction(function () use ($actor, $impersonationId, $browser, $reference, $reason): Impersonation {
-            $grant = Impersonation::query()->whereKey($impersonationId)->where('actor_type', $reference->type)->where('actor_id', $reference->identifier)->where('browser_session_id', $browser->identifier())->lockForUpdate()->first();
+            $grant = ModelKey::where(Impersonation::query(), $impersonationId)->where('actor_type', $reference->type)->where('actor_id', $reference->identifier)->where('browser_session_id', $browser->identifier())->lockForUpdate()->first();
             if ($grant === null) {
                 throw $this->invalid();
             }
@@ -162,7 +163,7 @@ final readonly class AuthImpersonation
             throw new \InvalidArgumentException('A bounded revocation reason is required.');
         }
         $this->operations->requirePlatformAdministration();
-        $grant = Impersonation::query()->find($impersonationId) ?? throw $this->invalid();
+        $grant = ModelKey::where(Impersonation::query(), $impersonationId)->first() ?? throw $this->invalid();
         $actor = $this->management->authorize($authority, 'nvl.auth.impersonations.revoke', $grant);
 
         return $grant->getConnection()->transaction(function () use ($grant, $authority, $reason): Impersonation {

@@ -28,6 +28,7 @@ use Nvl\Auth\Events\AuthDeliveryRequested;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\Challenge;
 use Nvl\Auth\Support\AuthInstantCast;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\Support\SubjectReferences;
 use Nvl\Auth\Support\UniqueViolation;
 use Nvl\Auth\Traits\IssuesAuthenticationProofs;
@@ -194,7 +195,7 @@ final readonly class AuthChallenges
         $connection = (new Challenge)->getConnectionName();
         $challenge = DB::connection($connection)->transaction(function () use ($challengeId, $messageType, $purpose, $secret): ?Challenge {
             /** @var Challenge|null $challenge */
-            $challenge = $this->records->query()->whereKey($challengeId)->where('type', $messageType->value)->where('purpose', $purpose)->lockForUpdate()->first();
+            $challenge = ModelKey::where($this->records->query(), $challengeId)->where('type', $messageType->value)->where('purpose', $purpose)->lockForUpdate()->first();
             if (! $challenge instanceof Challenge || ! $challenge->isUsable()) {
                 return null;
             }

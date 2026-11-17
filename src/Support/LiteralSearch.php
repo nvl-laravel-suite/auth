@@ -4,19 +4,16 @@ declare(strict_types=1);
 
 namespace Nvl\Auth\Support;
 
-use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Grammar;
+use Nvl\Support\Contracts\TextMatcher;
 
 /**
- * Matches untrusted search text literally inside portable LIKE predicates.
+ * Matches untrusted search text literally and case-insensitively through the host's TextMatcher.
  *
  * @internal
  */
-final readonly class LiteralSearch implements Expression
+final class LiteralSearch
 {
-    private function __construct(private string $column) {}
-
     /**
      * Constrain a query to rows where any listed column contains the literal text.
      *
@@ -25,17 +22,13 @@ final readonly class LiteralSearch implements Expression
      */
     public static function contains(Builder $query, array $columns, string $search): void
     {
-        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
-        $query->where(static function (Builder $nested) use ($columns, $pattern): void {
+        $matcher = app(TextMatcher::class);
+        $query->where(static function (Builder $nested) use ($columns, $search, $matcher): void {
             foreach ($columns as $column) {
-                $nested->getQuery()->whereRaw(new self($column), [$pattern], 'or');
+                $nested->setQuery($matcher->contains($nested->getQuery(), $column, $search, boolean: 'or'));
             }
         });
     }
 
-    /** Render one grammar-wrapped column compared with an explicitly escaped pattern. */
-    public function getValue(Grammar $grammar): string
-    {
-        return $grammar->wrap($this->column)." like ? escape '!'";
-    }
+    private function __construct() {}
 }

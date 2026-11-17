@@ -24,6 +24,7 @@ use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Results\IssuedApiToken;
 use Nvl\Auth\Services\AuthConfiguration;
 use Nvl\Auth\Services\AuthModelRegistry;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 
@@ -149,7 +150,7 @@ final class SanctumApiTokenManager implements ApiTokenManager, OwnerBoundApiToke
     {
         $model = $this->subject($subject);
 
-        return $this->managedTokens($model)->whereKey($tokenId)->delete() > 0;
+        return ModelKey::where($this->managedTokens($model), $tokenId)->delete() > 0;
     }
 
     /**
@@ -199,7 +200,7 @@ final class SanctumApiTokenManager implements ApiTokenManager, OwnerBoundApiToke
      */
     private function token(Model $subject, string $tokenId, bool $lock = false): PersonalAccessToken
     {
-        $query = $this->managedTokens($subject)->whereKey($tokenId);
+        $query = ModelKey::where($this->managedTokens($subject), $tokenId);
         if ($lock) {
             $query->lockForUpdate();
         }

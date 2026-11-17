@@ -17,6 +17,7 @@ use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\BrowserSession;
 use Nvl\Auth\Models\RememberCredential;
 use Nvl\Auth\Support\AuthInstantCast;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Support\Auth\CanonicalActorResolver;
@@ -55,7 +56,7 @@ final readonly class AuthBrowserSessions
         $subject = $this->canonical->resolve($subject);
         $reference = SubjectReference::fromAuthenticatable($subject);
 
-        return BrowserSession::query()->where('subject_type', $reference->type)->where('subject_id', $reference->identifier)->where('guard_name', $guardName)->orderByDesc('authenticated_at')->paginate(max(1, min(100, $perPage)));
+        return BrowserSession::query()->where('subject_type', $reference->type)->where('subject_id', $reference->identifier)->where('guard_name', $guardName)->orderByDesc('authenticated_at')->orderByDesc('id')->paginate(max(1, min(100, $perPage)));
     }
 
     public function admit(Authenticatable $subject, string $guardName, #[\SensitiveParameter] string $binding): BrowserSession
@@ -93,7 +94,7 @@ final readonly class AuthBrowserSessions
             $this->recent->consume($subject, $recentProof, RecentAuthenticationPurpose::SessionRevocation, $context);
             $this->security->lock($subject);
             $reference = SubjectReference::fromAuthenticatable($subject);
-            $record = BrowserSession::query()->whereKey($sessionId)->where('subject_type', $reference->type)->where('subject_id', $reference->identifier)->lockForUpdate()->first();
+            $record = ModelKey::where(BrowserSession::query(), $sessionId)->where('subject_type', $reference->type)->where('subject_id', $reference->identifier)->lockForUpdate()->first();
             if ($record === null) {
                 throw $this->invalid();
             }

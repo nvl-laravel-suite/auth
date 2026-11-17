@@ -251,7 +251,6 @@ final readonly class AuthUsers
     public function delete(Authenticatable|SystemMutationContext $authority, User|string $user): bool
     {
         $this->features->assertAllowed(AuthFeature::PrincipalManagement, FeatureOperation::Revoke);
-        $actor = $this->authorization->authorize($authority, 'nvl.auth.users.delete', $user);
         $metadata = $this->authorization->metadata($authority);
         $context = $authority instanceof SystemMutationContext ? $authority : null;
         $user = $this->users->find($user);
@@ -259,10 +258,12 @@ final readonly class AuthUsers
             throw new AuthException('self_delete_forbidden', 'You cannot delete your own account.', 422);
         }
 
-        return DB::connection($user->getConnectionName())->transaction(function () use ($actor, $context, $metadata, $user): bool {
+        return DB::connection($user->getConnectionName())->transaction(function () use ($authority, $context, $metadata, $user): bool {
             $this->security->assertTokenContainment($user);
             $this->security->lock($user);
             $this->security->lockChallenges($user);
+            $user = $this->users->query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $actor = $this->authorization->authorize($authority, 'nvl.auth.users.delete', $user);
             $reference = SubjectReference::fromAuthenticatable($user);
             if ($this->ownershipState->native()) {
                 $this->owners->assertPrincipalCanBeDisabled($reference);
@@ -281,16 +282,16 @@ final readonly class AuthUsers
     public function restore(Authenticatable|SystemMutationContext $authority, User|string $user): User
     {
         $this->features->assertAllowed(AuthFeature::PrincipalManagement, FeatureOperation::Revoke);
-        $actor = $this->authorization->authorize($authority, 'nvl.auth.users.restore', $user);
         $metadata = $this->authorization->metadata($authority);
         $context = $authority instanceof SystemMutationContext ? $authority : null;
         $user = $this->users->find($user, true);
 
-        return DB::connection($user->getConnectionName())->transaction(function () use ($actor, $context, $metadata, $user): User {
+        return DB::connection($user->getConnectionName())->transaction(function () use ($authority, $context, $metadata, $user): User {
             $this->security->assertTokenContainment($user);
             $this->security->lock($user);
             $this->security->lockChallenges($user);
-            $user = $this->users->query(true)->whereKey($user->getKey())->firstOrFail();
+            $user = $this->users->query(true)->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $actor = $this->authorization->authorize($authority, 'nvl.auth.users.restore', $user);
             if (! $user->trashed()) {
                 return $user;
             }
@@ -311,7 +312,6 @@ final readonly class AuthUsers
     {
         $this->features->assertAllowed(AuthFeature::PrincipalManagement, FeatureOperation::Update);
         $data = $this->validateUpdateUserStatus($data);
-        $actor = $this->authorization->authorize($authority, 'nvl.auth.users.update', $user);
         $metadata = $this->authorization->metadata($authority);
         $context = $authority instanceof SystemMutationContext ? $authority : null;
         $user = $this->users->find($user);
@@ -319,11 +319,12 @@ final readonly class AuthUsers
             throw new AuthException('self_disable_forbidden', 'You cannot disable your own account.', 422);
         }
 
-        return DB::connection($user->getConnectionName())->transaction(function () use ($actor, $context, $data, $metadata, $user): User {
+        return DB::connection($user->getConnectionName())->transaction(function () use ($authority, $context, $data, $metadata, $user): User {
             $this->security->assertTokenContainment($user);
             $this->security->lock($user);
             $this->security->lockChallenges($user);
-            $user = $this->users->query()->whereKey($user->getKey())->firstOrFail();
+            $user = $this->users->query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $actor = $this->authorization->authorize($authority, 'nvl.auth.users.update', $user);
             if ($this->attributes->value($user, PrincipalAttribute::Active) === $data['active']) {
                 return $user;
             }
@@ -581,7 +582,7 @@ final readonly class AuthUsers
         if ($data['password'] !== null) {
             Validator::make($data, ['password' => ['required', 'string', ...$this->passwordPolicy->rules()]])->validate();
         }
-        if (! preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/', $data['locale'])) {
+        if (strlen($data['locale']) > 12 || ! preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/', $data['locale'])) {
             throw new InvalidArgumentException('A valid user locale is required.');
         }
         if (! in_array($data['timezone'], DateTimeZone::listIdentifiers(), true)) {
@@ -664,7 +665,7 @@ final readonly class AuthUsers
         if (isset($validated['email'])) {
             $validated['email'] = PrincipalEmailIdentity::normalize($validated['email']);
         }
-        Validator::make($validated, ['name' => ['sometimes', 'string', 'max:160'], 'email' => ['sometimes', 'email:rfc', 'max:254'], 'locale' => ['sometimes', 'string', 'regex:/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/'], 'timezone' => ['sometimes', 'timezone:all'], 'profile' => ['sometimes', 'array'], 'preferences' => ['sometimes', 'array']])->validate();
+        Validator::make($validated, ['name' => ['sometimes', 'string', 'max:160'], 'email' => ['sometimes', 'email:rfc', 'max:254'], 'locale' => ['sometimes', 'string', 'max:12', 'regex:/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/'], 'timezone' => ['sometimes', 'timezone:all'], 'profile' => ['sometimes', 'array'], 'preferences' => ['sometimes', 'array']])->validate();
 
         foreach (['profile', 'preferences'] as $field) {
             if (isset($validated[$field])) {
@@ -766,7 +767,7 @@ final readonly class AuthUsers
         if (isset($validated['password'])) {
             Validator::make($validated, ['password' => ['required', 'string', ...$this->passwordPolicy->rules()]])->validate();
         }
-        if (isset($validated['locale']) && ! preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/', $validated['locale'])) {
+        if (isset($validated['locale']) && (strlen($validated['locale']) > 12 || ! preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/', $validated['locale']))) {
             throw new InvalidArgumentException('A valid user locale is required.');
         }
         if (isset($validated['timezone']) && ! in_array($validated['timezone'], DateTimeZone::listIdentifiers(), true)) {

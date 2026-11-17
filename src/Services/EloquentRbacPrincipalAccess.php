@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Nvl\Auth\Contracts\RbacPrincipalAccess;
 use Nvl\Auth\Exceptions\AuthException;
+use Nvl\Auth\Support\ModelKey;
 use ReflectionMethod;
 
 /**
@@ -21,17 +22,19 @@ final readonly class EloquentRbacPrincipalAccess implements RbacPrincipalAccess
     public function __construct(private ?AuthModelRegistry $models = null, private ?AuthRbacQueries $queries = null) {}
 
     /**
-     * Resolve a configured host principal instance or identifier.
+     * Resolve the persisted host principal for an instance or identifier, ignoring a caller's unsaved attributes.
      */
     public function find(Authenticatable|string $principal): Authenticatable
     {
         if ($principal instanceof Authenticatable) {
-            $principal = $this->assertCompatible($principal);
-
-            return config('nvl-auth.ownership.scoped') === true ? $this->queries()->assertAssignmentPrincipal($principal) : $principal;
+            $model = $this->assertCompatible($principal);
+            $query = $model->newQuery();
+            $identifier = $model->getKey();
+        } else {
+            $query = $this->principalClass()::query();
+            $identifier = $principal;
         }
-        $class = $this->principalClass();
-        $resolved = $class::query()->findOrFail($principal);
+        $resolved = ModelKey::where($query, $identifier)->firstOrFail();
         if (! $resolved instanceof Authenticatable) {
             throw AuthException::invalidConfiguration('The configured RBAC principal must implement Authenticatable.');
         }

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Nvl\Auth\Contracts\MembershipPrincipalResolver;
 use Nvl\Auth\Enums\MembershipStatus;
+use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\OwnerMembership;
 use Nvl\Auth\Models\User;
 use Nvl\Auth\Ownership\AuthOwnerAccess;
@@ -21,6 +23,7 @@ use Nvl\Ownership\Tests\Fixtures\Company;
 use Nvl\Ownership\Tests\Fixtures\NativeDatabaseSource;
 use Nvl\Ownership\Tests\Fixtures\Queue\QueueScenario;
 use Nvl\Support\Ownership\Contracts\OwnershipContext;
+use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 use Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope;
 use Symfony\Component\Process\Process;
 
@@ -76,4 +79,23 @@ it('rechecks native membership before command restoration in a separate worker p
         ->and(DB::table('ownership_queue_probes')->where('stage', 'auth-handle')->where('label', 'owner-8')->value('owner'))->toBe('8')
         ->and(DB::table('ownership_queue_probes')->where('stage', 'auth-worker-after')->where('owner', '<>', 'unresolved')->count())->toBe(0)
         ->and(DB::table('failed_jobs')->count())->toBe(1);
+});
+
+it('treats a malformed membership identifier as unavailable without aborting the caller transaction', function (): void {
+    $admin = User::factory()->create();
+    app(OwnershipRunner::class)->run(Company::query()->findOrFail(7), Actor::query()->findOrFail(1), function () use ($admin): void {
+        $membership = app(AuthMemberships::class)->provision(new SystemMutationContext('bootstrap', 'malformed-identifier'), SubjectReference::fromAuthenticatable($admin));
+        $membership->getConnection()->transaction(function () use ($admin, $membership): void {
+            expect(fn () => app(AuthMemberships::class)->find($admin, 'not-a-uuid'))->toThrow(OwnershipViolation::class)
+                ->and(OwnerMembership::query()->whereKey($membership->id)->exists())->toBeTrue();
+        });
+    });
+});
+
+it('treats a malformed membership principal identifier as unavailable without aborting the caller transaction', function (): void {
+    $user = User::factory()->create();
+    $user->getConnection()->transaction(function () use ($user): void {
+        expect(fn () => app(MembershipPrincipalResolver::class)->resolve(new SubjectReference($user->getMorphClass(), 'not-a-uuid')))->toThrow(AuthException::class, 'unavailable')
+            ->and(app(MembershipPrincipalResolver::class)->resolve(SubjectReference::fromAuthenticatable($user))->getAuthIdentifier())->toBe($user->getKey());
+    });
 });

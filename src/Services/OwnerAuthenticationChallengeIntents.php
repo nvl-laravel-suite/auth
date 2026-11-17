@@ -21,7 +21,7 @@ final readonly class OwnerAuthenticationChallengeIntents
 {
     private const string PAYLOAD_KEY = '_owner_authentication_intent';
 
-    public function __construct(private Container $container) {}
+    public function __construct(private Container $container, private AuthIdentityChallenges $records) {}
 
     public function attach(Challenge $challenge, ?OwnerReference $owner, ?string $sessionBinding, OwnerAuthenticationPurpose $purpose, string $provider, ?SubjectReference $subject = null): void
     {
@@ -34,7 +34,7 @@ final readonly class OwnerAuthenticationChallengeIntents
         $issued = $this->container->make(OwnerAuthenticationIntents::class)->issue($owner, $purpose, $sessionBinding, $subject, $provider);
         $payload = is_array($challenge->payload) ? $challenge->payload : [];
         $payload[self::PAYLOAD_KEY] = ['nonce' => $issued['nonce'], 'purpose' => $purpose->value, 'provider' => $provider, 'subject_bound' => $subject instanceof SubjectReference];
-        $challenge->forceFill(['payload' => $payload])->save();
+        $this->records->save($challenge->forceFill(['payload' => $payload]));
     }
 
     public function context(Challenge $challenge, ?OwnerReference $requestedOwner, ?string $sessionBinding): ?AuthenticationRequestContext

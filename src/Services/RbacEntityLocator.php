@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\Permission;
 use Nvl\Auth\Models\Role;
+use Nvl\Auth\Support\ModelKey;
 
 /**
  * Resolves configured package RBAC entities without controller-owned queries.
@@ -31,7 +32,7 @@ final readonly class RbacEntityLocator
     {
         $identifier = $role instanceof Role ? $role->id : $role;
 
-        return $this->roleQuery()->findOrFail($identifier);
+        return ModelKey::where($this->roleQuery(), $identifier)->firstOrFail();
     }
 
     /** Resolve one canonical role through the configured model and guard. */
@@ -44,7 +45,7 @@ final readonly class RbacEntityLocator
         $identifier = $role instanceof Role ? $role->id : $role;
         $guard = $this->configuration()->string('features.rbac.settings.guard', 'web');
 
-        return $this->roleQuery()->where('guard_name', $guard)->findOrFail($identifier);
+        return ModelKey::where($this->roleQuery()->where('guard_name', $guard), $identifier)->firstOrFail();
     }
 
     /**
@@ -62,7 +63,7 @@ final readonly class RbacEntityLocator
     {
         $identifier = $permission instanceof Permission ? $permission->id : $permission;
 
-        return $this->permissionQuery()->findOrFail($identifier);
+        return ModelKey::where($this->permissionQuery(), $identifier)->firstOrFail();
     }
 
     /**

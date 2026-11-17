@@ -20,6 +20,7 @@ use Nvl\Auth\Models\AuthClient;
 use Nvl\Auth\Models\AuthClientSession;
 use Nvl\Auth\Pipelines\AuthPipeline;
 use Nvl\Auth\Support\AuthInstantCast;
+use Nvl\Auth\Support\ModelKey;
 use Nvl\Auth\Support\UniqueViolation;
 use Nvl\Auth\ValueObjects\AuthPipelineContext;
 use Nvl\Auth\ValueObjects\SubjectReference;
@@ -60,9 +61,11 @@ final readonly class AuthClients
     public function delete(Authenticatable $actor, AuthClient $client): void
     {
         $this->features->assertAllowed(AuthFeature::Clients, FeatureOperation::Revoke);
-        $this->authorization->authorize($actor, 'nvl.auth.clients.delete', $client);
         DB::connection($client->getConnectionName())->transaction(function () use ($actor, $client): void {
-            $clientId = $client->identifier();
+            /** @var AuthClient $locked */
+            $locked = AuthClient::query()->lockForUpdate()->findOrFail($client->identifier());
+            $this->authorization->authorize($actor, 'nvl.auth.clients.delete', $locked);
+            $clientId = $locked->identifier();
             $this->audits->record('client.deleted', actor: $actor, clientId: $clientId, metadata: ['client_id' => $clientId]);
             AuthClient::query()->whereKey($clientId)->delete();
         }, 3);
@@ -103,7 +106,7 @@ final readonly class AuthClients
         $this->features->assertAllowed(AuthFeature::Clients, FeatureOperation::Read);
         $this->authorization->authorize($actor, 'nvl.auth.clients.viewAny');
 
-        return AuthClient::query()->latest()->paginate(max(1, min($perPage, 100)));
+        return AuthClient::query()->latest()->orderByDesc('id')->paginate(max(1, min($perPage, 100)));
     }
 
     /**
@@ -160,11 +163,11 @@ final readonly class AuthClients
     public function setActive(Authenticatable $actor, AuthClient $client, bool $active): AuthClient
     {
         $this->features->assertAllowed(AuthFeature::Clients, FeatureOperation::Update);
-        $this->authorization->authorize($actor, 'nvl.auth.clients.update', $client);
 
         return DB::connection($client->getConnectionName())->transaction(function () use ($active, $actor, $client): AuthClient {
             /** @var AuthClient $locked */
             $locked = AuthClient::query()->lockForUpdate()->findOrFail($client->identifier());
+            $this->authorization->authorize($actor, 'nvl.auth.clients.update', $locked);
             if ($locked->is_active !== $active) {
                 $locked->forceFill(['is_active' => $active])->save();
                 $this->audits->record($active ? 'client.activated' : 'client.deactivated', actor: $actor, clientId: $locked->identifier());
@@ -199,7 +202,7 @@ final readonly class AuthClients
 
         return $this->pipeline->run('client_started', new AuthPipelineContext('client_started', ['client_id' => $data['clientId'], 'flow' => $data['flow']]), function () use ($data): array {
             /** @var AuthClient|null $client */
-            $client = AuthClient::query()->whereKey($data['clientId'])->where('is_active', true)->first();
+            $client = ModelKey::where(AuthClient::query(), $data['clientId'])->where('is_active', true)->first();
             if (! $client instanceof AuthClient) {
                 throw new AuthException('client_unavailable', 'The authentication client is unavailable.', 404);
             }
@@ -235,7 +238,7 @@ final readonly class AuthClients
 
         return DB::connection($connection)->transaction(function () use ($clientId, $sessionId): AuthClientSession {
             /** @var AuthClientSession|null $session */
-            $session = AuthClientSession::query()->where('client_id', $clientId)->where('session_id_hash', $this->hasher->hash('client-session', $sessionId))->whereNull('ended_at')->lockForUpdate()->first();
+            $session = ModelKey::fits(new AuthClient, $clientId) ? AuthClientSession::query()->where('client_id', $clientId)->where('session_id_hash', $this->hasher->hash('client-session', $sessionId))->whereNull('ended_at')->lockForUpdate()->first() : null;
             if (! $session instanceof AuthClientSession) {
                 throw new AuthException('client_session_unavailable', 'The client session is unavailable.', 404);
             }
@@ -254,11 +257,11 @@ final readonly class AuthClients
     {
         $this->features->assertAllowed(AuthFeature::Clients, FeatureOperation::Update);
         $data = $this->validateUpdateClient($data);
-        $this->authorization->authorize($actor, 'nvl.auth.clients.update', $client);
 
         return DB::connection($client->getConnectionName())->transaction(function () use ($actor, $client, $data): AuthClient {
             /** @var AuthClient $locked */
             $locked = AuthClient::query()->lockForUpdate()->findOrFail($client->identifier());
+            $this->authorization->authorize($actor, 'nvl.auth.clients.update', $locked);
             $locked->fill(['name' => $data['name'], 'surface' => $data['surface'], 'base_url' => rtrim($data['baseUrl'], '/'), 'return_paths' => $data['returnPaths'], 'allowed_origins' => $data['allowedOrigins'], 'allowed_flows' => $data['allowedFlows'], 'metadata' => $data['metadata'], 'is_active' => $data['active']])->save();
             $this->audits->record('client.updated', actor: $actor, clientId: $locked->identifier());
 

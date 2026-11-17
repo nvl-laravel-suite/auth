@@ -5,6 +5,24 @@ All notable changes to `nvl/auth` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- `RbacPrincipalAccess::find()` now resolves the persisted principal for a model argument too; the bundled Eloquent adapter returns a freshly loaded instance instead of the caller's object.
+- Require `nvl/core` 7.3.0, whose `TextMatcher` the case-insensitive searches use and whose `TestServiceHosts` the package test fixtures use.
+
+### Fixed
+
+- Treat a malformed principal, RBAC principal, role, permission, membership, invitation, challenge, client, browser session, email change, social identity, impersonation or API token identifier as not found on PostgreSQL too, instead of raising an invalid uuid or integer error that aborted the caller's transaction.
+- Match principal, role, permission and membership search text case-insensitively on PostgreSQL as on SQLite, through Core's `TextMatcher`; `%`, `_` and `!` stay literal.
+- Order paginated audits, clients, invitations, memberships, principals and browser sessions by key after their timestamp, so rows created in the same instant page without duplicates or gaps.
+- Authorize principal activation, deletion and restoration, client update, activation and deletion, and direct role and permission assignment against the stored, locked target, so a caller's unsaved model attributes or a bare identifier can no longer steer the host policy decision.
+- Record `email.verified`, `recovery_codes.regenerated` and `recovery_codes.revoked` as central identity audits, so email verification and recovery-code regeneration or revocation no longer fail with `owner_audit_context_required` and roll back under native Ownership.
+- Persist owner-bound passkey ceremony state and every passkey challenge attempt or consumption through the central challenge store, so an owner-bound passkey sign-in can start and complete from an unresolved Ownership context.
+- Treat a malformed client identifier in `AuthClients::touchSession()` and a malformed membership principal identifier as unavailable on PostgreSQL instead of raising an invalid uuid error.
+- Reject a principal locale longer than the 12-character column on create, management update and profile update before writing, instead of failing on PostgreSQL.
+- Apply the ordinary role name and display name bounds to `AuthRoles::duplicate()`, which accepted a blank or oversized name.
+- Reject a role template whose parent creates a self-parent or longer hierarchy cycle during template synchronization, rolling the synchronization back.
+
 ## [7.1.0] - 2026-11-16
 
 <!-- NVL GENERATED CHANGES START -->

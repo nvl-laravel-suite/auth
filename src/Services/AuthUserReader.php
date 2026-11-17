@@ -76,7 +76,7 @@ final readonly class AuthUserReader
             $model->scopeRole($query, trim($role));
         }
 
-        return $query->latest($this->attributes->column(PrincipalAttribute::CreatedAt))->paginate(max(1, min($perPage, $maximum)));
+        return $query->latest($this->attributes->column(PrincipalAttribute::CreatedAt))->orderByDesc($query->getModel()->getKeyName())->paginate(max(1, min($perPage, $maximum)));
     }
 
     /** Return the authenticated principal. */

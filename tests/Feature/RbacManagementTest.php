@@ -1014,3 +1014,15 @@ it('flushes cached permissions after a role or permission mutation commits', fun
     expect($flushLevels)->not->toBeEmpty()
         ->and(end($flushLevels))->toBe($committedLevel);
 })->with(['role create', 'role update', 'role delete', 'role duplicate', 'role template', 'permission create', 'permission update', 'permission delete']);
+
+it('applies ordinary role name bounds when duplicating a role', function (string $name, ?string $displayName): void {
+    $actor = $this->user('duplicate-bounds@example.test');
+    $source = app(AuthRoles::class)->create($actor, ['name' => 'duplicate-source']);
+
+    expect(fn () => app(AuthRoles::class)->duplicate($actor, $source, $name, $displayName))->toThrow(InvalidArgumentException::class)
+        ->and(Role::query()->count())->toBe(1);
+})->with([
+    'blank name' => ['   ', null],
+    'oversized name' => [str_repeat('r', 161), null],
+    'oversized display name' => ['duplicate-target', str_repeat('d', 161)],
+]);

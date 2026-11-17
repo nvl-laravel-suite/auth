@@ -31,7 +31,7 @@ final readonly class AuthAuditReader
         $this->features->assertAllowed(AuthFeature::Audit, FeatureOperation::Read);
         $this->authorization->authorize($actor, 'nvl.auth.audits.viewAny');
 
-        return $this->boundary->query(AuthAudit::query(), 'auth.audits')->latest()->paginate(max(1, min($perPage, 100)));
+        return $this->boundary->query(AuthAudit::query(), 'auth.audits')->latest()->orderByDesc('id')->paginate(max(1, min($perPage, 100)));
     }
 
     /**
