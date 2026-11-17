@@ -5,6 +5,8 @@ All notable changes to `nvl/auth` are documented here.
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-11-17
+
 ### Changed
 
 - `RbacPrincipalAccess::find()` now resolves the persisted principal for a model argument too; the bundled Eloquent adapter returns a freshly loaded instance instead of the caller's object.
@@ -22,6 +24,12 @@ All notable changes to `nvl/auth` are documented here.
 - Reject a principal locale longer than the 12-character column on create, management update and profile update before writing, instead of failing on PostgreSQL.
 - Apply the ordinary role name and display name bounds to `AuthRoles::duplicate()`, which accepted a blank or oversized name.
 - Reject a role template whose parent creates a self-parent or longer hierarchy cycle during template synchronization, rolling the synchronization back.
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- consumer-audit fixes across the suite, UTC timestamps, core/forms release ordering
+<!-- NVL GENERATED CHANGES END -->
 
 ## [7.1.0] - 2026-11-16
 
