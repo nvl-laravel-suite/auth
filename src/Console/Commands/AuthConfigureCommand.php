@@ -192,10 +192,6 @@ declare(strict_types=1);
 use Nvl\Auth\Services\ConfiguredPolicyAuthManagementAccess;
 
 return [
-    'ownership' => [
-        'delivery' => 'host',
-    ],
-
     'services' => [
         'management_access' => ConfiguredPolicyAuthManagementAccess::class,
     ],

@@ -228,8 +228,15 @@ final readonly class AuthMemberships
         return $record;
     }
 
-    /** @return LengthAwarePaginator<int, OwnerMembership> */
-    public function paginate(Authenticatable $actor, ?string $search = null, int $perPage = 25): LengthAwarePaginator
+    /**
+     * Return a paginated membership inventory.
+     *
+     * Without an explicit page size, the configured memberships per_page applies; either is
+     * bounded to 1..maximum_per_page.
+     *
+     * @return LengthAwarePaginator<int, OwnerMembership>
+     */
+    public function paginate(Authenticatable $actor, ?string $search = null, ?int $perPage = null): LengthAwarePaginator
     {
         $this->features->assertAllowed(AuthFeature::Memberships, FeatureOperation::Read);
         $this->management->authorize($actor, 'nvl.auth.memberships.viewAny');
@@ -240,6 +247,8 @@ final readonly class AuthMemberships
         if ($search !== null && trim($search) !== '') {
             LiteralSearch::contains($query, ['subject_id', 'subject_type'], trim($search));
         }
+
+        $perPage ??= $this->configuration->positiveInteger('features.memberships.settings.per_page', 25);
 
         return $query->orderBy('created_at')->orderBy('id')->paginate(max(1, min($perPage, $this->configuration->positiveInteger('features.memberships.settings.maximum_per_page', 100))));
     }

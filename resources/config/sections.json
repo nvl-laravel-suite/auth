@@ -152,7 +152,6 @@
                 "features.security_codes.settings.ttl_minutes",
                 "features.totp.settings.period_seconds",
                 "identifier",
-                "ownership.delivery",
                 "ownership.scoped",
                 "password_broker",
                 "pipelines.api_token_issued",

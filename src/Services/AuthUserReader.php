@@ -30,9 +30,12 @@ final readonly class AuthUserReader
     /**
      * Return a paginated principal inventory.
      *
+     * Without an explicit page size, the configured principal_management per_page applies;
+     * either is bounded to 1..maximum_per_page.
+     *
      * @return LengthAwarePaginator<int, User>
      */
-    public function paginate(Authenticatable $actor, ?string $search = null, ?bool $active = null, string $trashed = 'without', ?string $role = null, int $perPage = 25): LengthAwarePaginator
+    public function paginate(Authenticatable $actor, ?string $search = null, ?bool $active = null, string $trashed = 'without', ?string $role = null, ?int $perPage = null): LengthAwarePaginator
     {
         $this->features->assertAllowed(AuthFeature::PrincipalManagement, FeatureOperation::Read);
         $this->authorization->authorize($actor, 'nvl.auth.users.viewAny');
@@ -43,6 +46,7 @@ final readonly class AuthUserReader
             throw new AuthException('invalid_user_filter', 'User search filters must not exceed 160 characters.', 422);
         }
         $maximum = $this->configuration->positiveInteger('features.principal_management.settings.maximum_per_page', 100);
+        $perPage ??= $this->configuration->positiveInteger('features.principal_management.settings.per_page', 25);
         $query = $this->users->query($trashed !== 'without');
         if (config('nvl-auth.features.rbac.enabled') === true) {
             foreach (['roles', 'permissions'] as $relation) {

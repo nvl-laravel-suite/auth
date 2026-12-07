@@ -5,6 +5,18 @@ All notable changes to `nvl/auth` are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- The default `LaravelGateAuthManagementAccess` honours the `features.rbac.settings.super_admin_role` shortcut only while `features.rbac.enabled` is true. With RBAC disabled, the default, a role of that name no longer grants every `nvl.auth.*` ability; define those abilities in the host Gate or enable RBAC.
+- `AuthUsers::bulkUpdate()` refuses a selection naming the acting principal in any letter case, so an uppercase own identifier can no longer disable or delete the actor on PostgreSQL.
+- Document exactly what principal containment covers: with managed sessions disabled, a disabled principal's existing Laravel session keeps authenticating, and only package-namespace Sanctum tokens are revoked. Hosts needing immediate containment enable managed sessions or add their own containment.
+
+### Changed
+
+- `AuthUserReader::paginate()` and `AuthMemberships::paginate()` now default `$perPage` to `null`, which applies `features.principal_management.settings.per_page` and `features.memberships.settings.per_page` (25 by default), bounded by `maximum_per_page`.
+- Remove the unread `ownership.delivery` configuration key and its `nvl:auth:configure` preset output. Auth sends no mail, so delivery is always host-owned; a leftover key in a published configuration is ignored.
+- Document that `AuthUsers::updateProfile()` ignores its optional grant and context; profile updates need no recent authentication and a supplied grant is not spent.
+
 ## [7.2.0] - 2026-11-17
 
 ### Changed

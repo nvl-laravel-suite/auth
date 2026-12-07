@@ -2318,7 +2318,7 @@ public function lock(bool $prepare=false): void
 public function own(Illuminate\Contracts\Auth\Authenticatable $subject): Illuminate\Support\Collection
 @return Collection<int, array{owner: array{version: int, type: string, storage: string, keyType: string, key: string}, membership_id: string, status: MembershipStatus, revision: int}>
 resolved @return Illuminate\Support\Collection<int, array{owner: array{version: int, type: string, storage: string, keyType: string, key: string}, membership_id: string, status: Nvl\Auth\Enums\MembershipStatus, revision: int}>
-public function paginate(Illuminate\Contracts\Auth\Authenticatable $actor, ?string $search=null, int $perPage=25): Illuminate\Contracts\Pagination\LengthAwarePaginator
+public function paginate(Illuminate\Contracts\Auth\Authenticatable $actor, ?string $search=null, ?int $perPage=null): Illuminate\Contracts\Pagination\LengthAwarePaginator
 @return LengthAwarePaginator<int, OwnerMembership>
 resolved @return Illuminate\Contracts\Pagination\LengthAwarePaginator<int, Nvl\Auth\Models\OwnerMembership>
 public function provision(Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\ValueObjects\SubjectReference $subject): Nvl\Auth\Models\OwnerMembership
@@ -2588,7 +2588,7 @@ resolved @return array{id: string, name: string, abilities: list<string>, lastUs
 final readonly class Nvl\Auth\Services\AuthUserReader
 public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\ManagementAuthorizer $authorization, Nvl\Auth\Services\UserLocator $users, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\PrincipalAttributeMapper $attributes, Nvl\Auth\Services\AuthOperationBoundary $operations): mixed
 public function find(Illuminate\Contracts\Auth\Authenticatable $actor, Nvl\Auth\Models\User|string $user): Nvl\Auth\Models\User
-public function paginate(Illuminate\Contracts\Auth\Authenticatable $actor, ?string $search=null, ?bool $active=null, string $trashed="without", ?string $role=null, int $perPage=25): Illuminate\Contracts\Pagination\LengthAwarePaginator
+public function paginate(Illuminate\Contracts\Auth\Authenticatable $actor, ?string $search=null, ?bool $active=null, string $trashed="without", ?string $role=null, ?int $perPage=null): Illuminate\Contracts\Pagination\LengthAwarePaginator
 @return LengthAwarePaginator<int, User>
 resolved @return Illuminate\Contracts\Pagination\LengthAwarePaginator<int, Nvl\Auth\Models\User>
 public function profile(Illuminate\Contracts\Auth\Authenticatable $subject): Nvl\Auth\Models\User

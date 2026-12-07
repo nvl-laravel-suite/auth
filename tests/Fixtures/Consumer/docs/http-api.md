@@ -76,8 +76,8 @@ Package failures use the same envelope. Disabled or stale-cached features return
 ```
 
 Validation remains Laravel's standard `422` response. Management authorization
-accepts the configured package super-admin role and otherwise delegates to
-Laravel Gate; the contract is replaceable. Secrets are returned only by the endpoint that must deliver
+accepts the configured package super-admin role while package RBAC is enabled and
+otherwise delegates to Laravel Gate; the contract is replaceable. Secrets are returned only by the endpoint that must deliver
 them to the authenticated caller (for example recovery codes and a new Sanctum
 plain-text token).
 

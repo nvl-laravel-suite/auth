@@ -38,8 +38,10 @@ rows. Do not log service results containing issuance secrets.
 - Laravel session IDs regenerate only after eligibility and login-pipeline
   acceptance. Successful-login metadata is recorded after those checks.
 - Self-service account deletion requires the configured confirmation policy,
-  revokes all subject API tokens, logs out the guard, invalidates the browser
-  session, and rotates its CSRF token.
+  applies principal containment (see [API tokens and RBAC](#api-tokens-and-rbac)),
+  logs out the supplied guard, invalidates that browser session, and rotates its
+  CSRF token. It does not revoke every subject API token: containment covers only
+  package-namespace tokens, and other browsers follow the containment limits below.
 - Sensitive operations require the native recent-authentication grant, bound to
   the current principal and proof context. Laravel password-confirmed session
   timestamps are presentation state and do not authorize these operations.
@@ -108,18 +110,52 @@ to share one connection so the acceptance transaction cannot partially commit.
 Public registration resolves or creates the principal, applies RBAC, consumes
 the invitation, and runs acceptance hooks inside that one transaction.
 
+The default `LaravelGateAuthManagementAccess` delegates each `nvl.auth.*` ability to
+the host Laravel Gate, which denies an undefined ability. Only while
+`features.rbac.enabled` is true does it also grant every management ability to an
+actor holding `features.rbac.settings.super_admin_role`; with RBAC disabled that
+role name confers nothing.
+
 Actorless RBAC and principal lifecycle operations require a bounded
 `SystemMutationContext` and host `SystemMutationAccess` approval. The default
 policy denies every system mutation. Reasons and correlation identifiers are
 included in package audits and events; an optional real actor remains optional
 and is never fabricated.
 
-Disabling, deleting, restoring, and equivalent bulk containment transitions use
-`PrincipalSessionContainment` inside the lifecycle transaction. The Laravel
-adapter revokes package Sanctum tokens, rotates the remember credential, and,
-when the database session driver is active, deletes every row for the principal.
-Hosts replacing the adapter must preserve these guarantees while adding their
-own client-session stores.
+Disabling, deleting, restoring, self-deletion and equivalent bulk transitions use
+`PrincipalSessionContainment` inside the lifecycle transaction. The default
+`LaravelPrincipalSessionContainment` adapter does exactly this for the principal:
+
+- with `features.managed_sessions.enabled`, it revokes every managed browser
+  session and remember credential, so the next `LaravelSessionAdmission::admit`
+  denies those browsers;
+- with `features.api_tokens.enabled`, it revokes the Sanctum tokens carrying the
+  package token namespace; tokens outside that namespace stay valid;
+- it rotates the principal's `remember_token`, ending Laravel recaller cookies.
+
+It never deletes or edits Laravel session payloads (database, file, Redis or any
+other driver) and never deletes by bare `user_id`; payloads expire through Laravel
+session lifetime and garbage collection. With the default
+`features.managed_sessions.enabled=false`, a disabled principal's existing Laravel
+`web` session therefore keeps authenticating: `SessionGuard` resolves the stored
+identifier through the user provider and does not check `is_active`. The native
+login paths reject the disabled principal, but an already established session or
+Sanctum SPA session continues until it expires. A soft-deleted principal is not
+resolved by the default Eloquent provider, but its retained sessions resume if the
+principal is restored. Sanctum tokens outside the package namespace, and every
+token while `api_tokens` is disabled, also stay valid.
+
+Hosts that need immediate containment must do one or both of the following:
+
+- enable managed sessions and run `LaravelSessionAdmission::admit` on every
+  authenticated route (see [operations](operations.md#managed-browser-admission));
+- bind their own `features.principal_management.services.session_containment`
+  that composes the default adapter and also contains host session stores and
+  non-namespaced tokens, or add request middleware that rejects inactive
+  principals.
+
+A replacement adapter must keep the default guarantees above and run inside the
+same transaction.
 
 Invitation recipient and host-context lookup are exact HMAC blind-index
 matches. Substring recipient search is deliberately unsupported; decrypting and
@@ -167,7 +203,7 @@ Proofs use purpose-separated HMAC indexes, encrypted facts, 300-second lifetime,
 
 Account method inventory is a safe projection of usable native credentials. Removals lock the canonical principal and recheck credential ownership from storage. The native policy always preserves a primary method; recovery codes never count as primary. Bind `AccountAuthenticationPolicy` for additional business requirements, including organization-mandated factors. Explicit factor removal requires native recent authentication with the enrolled factor; the default permits a deliberate MFA opt-out after that proof. Consumer policy can prohibit it. Listen for committed `AccountSecurityChanged` facts to send security notifications.
 
-Passwordless accounts use `AuthPasswords::setInitial` with native PasswordChange recent proof from a linked social identity or user-verified passkey. An existing password is rejected under lock. `remove` preserves a usable primary and enforces consumer policy. `AuthAccountRecovery::recover` requires explicit human/SystemMutationContext authority and the separate users.recover ability. It accepts a bounded reason and selected native credential IDs, preserves a usable primary and performs complete managed containment; false revokeSessions/revokeTokens instructions are rejected. Support identity proof remains host policy. Recovery cannot verify a mailbox, activate an account or grant roles. Consumers deliver committed AccountSecurityChanged notifications.
+Passwordless accounts use `AuthPasswords::setInitial` with native PasswordChange recent proof from a linked social identity or user-verified passkey. An existing password is rejected under lock. `remove` preserves a usable primary and enforces consumer policy. `AuthAccountRecovery::recover` requires explicit human/SystemMutationContext authority and the separate users.recover ability. It accepts a bounded reason and selected native credential IDs, preserves a usable primary and always performs principal containment (see [API tokens and RBAC](#api-tokens-and-rbac)); false revokeSessions/revokeTokens instructions are rejected. Support identity proof remains host policy. Recovery cannot verify a mailbox, activate an account or grant roles. Consumers deliver committed AccountSecurityChanged notifications.
 
 ### Impersonation
 

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\GenericUser;
+use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
+use Illuminate\Foundation\Auth\Access\Authorizable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
@@ -18,6 +21,7 @@ use Nvl\Auth\Services\AuthDoctor;
 use Nvl\Auth\Services\AuthManagementAbilityCatalog;
 use Nvl\Auth\Services\ConfiguredPolicyAuthManagementAccess;
 use Nvl\Auth\Services\FeatureManifest;
+use Nvl\Auth\Services\LaravelGateAuthManagementAccess;
 use Nvl\Auth\Services\VerifiedInvitationRecipientProof;
 use Nvl\Auth\Tests\Fixtures\EmbeddedPermissionPolicy;
 use Nvl\Auth\Tests\Fixtures\EmbeddedRolePolicy;
@@ -228,6 +232,29 @@ it('resolves the configured management access implementation through the provide
         ->toBeInstanceOf(ConfiguredPolicyAuthManagementAccess::class);
 });
 
+it('honours the super-admin role shortcut only while package RBAC is enabled', function (): void {
+    $superAdmin = new class(['id' => 'super-admin-actor']) extends GenericUser implements AuthorizableContract
+    {
+        use Authorizable;
+
+        public function hasRole(string $role): bool
+        {
+            return $role === 'super-admin';
+        }
+    };
+    config()->set('nvl-auth.features.rbac.settings.super_admin_role', 'super-admin');
+    config()->set('nvl-auth.features.rbac.enabled', false);
+    Gate::define('nvl.auth.users.viewAny', static fn (): bool => true);
+    $access = app(LaravelGateAuthManagementAccess::class);
+
+    expect($access->allows($superAdmin, 'nvl.auth.users.delete'))->toBeFalse()
+        ->and($access->allows($superAdmin, 'nvl.auth.users.viewAny'))->toBeTrue();
+
+    config()->set('nvl-auth.features.rbac.enabled', true);
+
+    expect($access->allows($superAdmin, 'nvl.auth.users.delete'))->toBeTrue();
+});
+
 it('renders an embedded application overlay and writes only after explicit confirmation', function (): void {
     $path = storage_path('framework/testing/nvl-auth-'.bin2hex(random_bytes(4)).'.php');
     File::delete($path);
@@ -247,7 +274,7 @@ it('renders an embedded application overlay and writes only after explicit confi
         $contents = $preview['contents'] ?? '';
 
         expect($contents)
-            ->toContain("'delivery' => 'host'")->not->toContain("'routes'")->not->toContain("'http'")
+            ->not->toContain("'ownership'")->not->toContain("'delivery'")->not->toContain("'routes'")->not->toContain("'http'")
             ->toContain("'enabled' => false", TestUser::class)
             ->toContain("'invitations' => ['enabled' => true]")
             ->toContain("'audit' => ['enabled' => false]")

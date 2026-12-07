@@ -49,6 +49,30 @@ it('protects the last owner and revalidates membership revocation on entry', fun
     expect(app(OwnershipRunner::class)->run($company, $other, static fn () => true))->toBeTrue();
 });
 
+it('defaults membership pages to the configured bounded page size', function (): void {
+    $admin = TestUser::factory()->create();
+    $recipients = TestUser::factory()->count(2)->create();
+    app(OwnershipRunner::class)->run(Company::query()->findOrFail(7), Actor::query()->findOrFail(1), function () use ($admin, $recipients): void {
+        $memberships = app(AuthMemberships::class);
+        $memberships->provision(new SystemMutationContext('bootstrap', 'pages'), SubjectReference::fromAuthenticatable($admin));
+        foreach ($recipients as $recipient) {
+            $memberships->enroll($admin, SubjectReference::fromAuthenticatable($recipient));
+        }
+        config()->set('nvl-auth.features.memberships.settings.per_page', 2);
+        $configured = $memberships->paginate($admin);
+        $explicit = $memberships->paginate($admin, perPage: 1);
+        config()->set('nvl-auth.features.memberships.settings.maximum_per_page', 2);
+        config()->set('nvl-auth.features.memberships.settings.per_page', 50);
+        $bounded = $memberships->paginate($admin);
+
+        expect($configured->perPage())->toBe(2)
+            ->and($configured->items())->toHaveCount(2)
+            ->and($configured->total())->toBe(3)
+            ->and($explicit->perPage())->toBe(1)
+            ->and($bounded->perPage())->toBe(2);
+    });
+});
+
 it('requires native owner admission before provisioning and managing memberships', function (): void {
     $owners = Company::query()->count();
     $admin = TestUser::factory()->create();

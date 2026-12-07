@@ -52,6 +52,9 @@ final readonly class AuthUsers
     /**
      * Apply one operation to at most one hundred principals.
      *
+     * A selection naming the acting principal is refused in any letter case, because a
+     * PostgreSQL uuid key matches its identifier case-insensitively.
+     *
      * @param  list<string>  $userIds
      * @return array<string, mixed>
      */
@@ -70,7 +73,8 @@ final readonly class AuthUsers
         $metadata = $this->authorization->metadata($authority);
         $context = $authority instanceof SystemMutationContext ? $authority : null;
         $actor = $context === null ? $authority : $this->authorization->authorize($context, $ability);
-        if ($authority instanceof Authenticatable && in_array($authority->getAuthIdentifier(), $userIds, true)) {
+        $actorIdentifier = $authority instanceof Authenticatable ? $authority->getAuthIdentifier() : null;
+        if ((is_string($actorIdentifier) || is_int($actorIdentifier)) && in_array(strtolower((string) $actorIdentifier), array_map(strtolower(...), $userIds), true)) {
             throw new AuthException('self_bulk_operation_forbidden', 'Bulk operations cannot target your own account.', 422);
         }
         $connection = $this->users->query(true)->getModel()->getConnectionName();
@@ -344,7 +348,13 @@ final readonly class AuthUsers
         }, 3);
     }
 
-    /** Persist self-service profile changes.
+    /**
+     * Persist self-service profile changes.
+     *
+     * Profile changes require no recent authentication. The optional grant and context are
+     * accepted for compatibility and ignored, so a supplied grant is not spent. Replace an
+     * email through AuthEmailChanges, which consumes its own grant.
+     *
      * @param  array<string, mixed>  $data
      */
     public function updateProfile(Authenticatable $subject, #[\SensitiveParameter] array $data, #[\SensitiveParameter] ?string $grant = null, ?AuthenticationRequestContext $context = null): User

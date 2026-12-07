@@ -47,8 +47,10 @@ Native authentication proof storage is mandatory even with all optional delivery
 
 ```php
 public function establishFromProof(#[SensitiveParameter] string $proof, StatefulGuard $guard, Session $session, AuthenticationRequestContext $context, bool $remember = false): Authenticatable;
-public function logout(StatefulGuard $guard, Session $session): void;
+public function logout(StatefulGuard $guard, Session $session, ?string $guardName = null): void;
 ```
+
+Pass `$guardName` when logging out a guard other than `authorization.guard`: with managed sessions enabled, logout rejects a guard instance that is not the named guard, and ends the current managed browser session family of that guard.
 
 ## AuthChallenges
 
@@ -105,13 +107,18 @@ public function updateProfile(Authenticatable $subject, #[\SensitiveParameter] a
 public function update(Authenticatable $actor, User|string $user, #[\SensitiveParameter] array $data): User;
 ```
 
+`updateProfile()` requires no recent authentication. Its optional `$grant` and `$context` are accepted for compatibility and ignored, so a supplied grant is not spent; do not request one for a profile update. Replace an email through `AuthEmailChanges`, which consumes its own grant.
+
 ## AuthUserReader
 
 ```php
+public function paginate(Authenticatable $actor, ?string $search = null, ?bool $active = null, string $trashed = 'without', ?string $role = null, ?int $perPage = null): LengthAwarePaginator;
 public function profile(Authenticatable $subject): User;
 public function find(Authenticatable $actor, User|string $user): User;
 public function suggest(Authenticatable $actor, string $search, ?int $limit = null): Collection;
 ```
+
+Without an explicit `$perPage`, `paginate()` uses `features.principal_management.settings.per_page` (default 25); either value is bounded to 1..`maximum_per_page`.
 
 ## AuthClients
 
@@ -136,10 +143,12 @@ public function transfer(Authenticatable|SystemMutationContext $authority, Membe
 public function assertPrincipalCanBeDisabled(SubjectReference $subject): void;
 public function lock(bool $prepare = false): void;
 public function find(Authenticatable $actor, Membership|string $membership): OwnerMembership;
-public function paginate(Authenticatable $actor, ?string $search = null, int $perPage = 25): LengthAwarePaginator;
+public function paginate(Authenticatable $actor, ?string $search = null, ?int $perPage = null): LengthAwarePaginator;
 public function revoke(Authenticatable|SystemMutationContext $authority, Membership|string $membership, int $expectedRevision): OwnerMembership;
 public function own(Authenticatable $subject): Collection;
 ```
+
+Without an explicit `$perPage`, `paginate()` uses `features.memberships.settings.per_page` (default 25); either value is bounded to 1..`maximum_per_page`.
 
 ## AuthAuditReader
 
@@ -257,7 +266,7 @@ public function revoke(Authenticatable $subject, Passkey $passkey, #[\SensitiveP
 
 ## Account security and browser authority
 
-`AuthAccountSecurity::state(subject)` projects usable methods without secrets. `AuthPasswords::setInitial` and `revoke` require PasswordChange grants; removal preserves a usable primary. `AuthAccountRecovery::recover(authority, subject, data)` requires separate recovery authority, reason and closed credential selections with complete session/token containment.
+`AuthAccountSecurity::state(subject)` projects usable methods without secrets. `AuthPasswords::setInitial` and `remove` require PasswordChange grants; removal preserves a usable primary. `AuthAccountRecovery::recover(authority, subject, data)` requires separate recovery authority, reason and closed credential selections, and always applies principal containment; see [security](security.md#api-tokens-and-rbac) for what containment covers.
 
 `AuthEmailChanges::request(subject, newEmail, recentProof, context)` stages a pending mailbox. Deliver its typed verification token privately; `complete(subject, token, context)` proves and replaces once within 60 minutes. `cancel(subject, changeId)` revokes a pending request. Generic profile updates reject replacement email.
 

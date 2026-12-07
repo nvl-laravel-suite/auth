@@ -64,7 +64,6 @@ return [
     */
     'ownership' => [
         'scoped' => false,
-        'delivery' => 'host',
     ],
 
     /*

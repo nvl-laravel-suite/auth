@@ -122,6 +122,38 @@ it('supports profile, suggestions, and bounded bulk lifecycle operations', funct
         ->and($second->tokens()->count())->toBe(0);
 });
 
+it('rejects a bulk selection naming the actor in a different identifier case', function (UserBulkOperation $operation): void {
+    $actor = $this->user('bulk-self@example.test');
+    $other = $this->user('bulk-other@example.test');
+
+    expect(fn () => app(AuthUsers::class)->bulkUpdate($actor, $operation, [$other->id, strtoupper($actor->id)]))
+        ->toThrow(AuthException::class, 'Bulk operations cannot target your own account.');
+
+    expect(User::query()->whereKey($actor->id)->first()?->is_active)->toBeTrue()
+        ->and(User::query()->whereKey($other->id)->first()?->is_active)->toBeTrue();
+})->with([
+    'disable' => [UserBulkOperation::Disable],
+    'delete' => [UserBulkOperation::Delete],
+]);
+
+it('defaults principal pages to the configured bounded page size', function (): void {
+    $actor = $this->user('page-actor@example.test');
+    $this->user('page-first@example.test');
+    $this->user('page-second@example.test');
+    config()->set('nvl-auth.features.principal_management.settings.per_page', 2);
+
+    $configured = app(AuthUserReader::class)->paginate($actor);
+    $explicit = app(AuthUserReader::class)->paginate($actor, perPage: 1);
+    config()->set('nvl-auth.features.principal_management.settings.maximum_per_page', 2);
+    config()->set('nvl-auth.features.principal_management.settings.per_page', 50);
+    $bounded = app(AuthUserReader::class)->paginate($actor);
+
+    expect($configured->perPage())->toBe(2)
+        ->and($configured->items())->toHaveCount(2)
+        ->and($explicit->perPage())->toBe(1)
+        ->and($bounded->perPage())->toBe(2);
+});
+
 it('passes resolved principal targets to individual and bulk management policy decisions', function (): void {
     $actor = $this->user('policy-actor@example.test');
     $first = $this->user('policy-first@example.test');
