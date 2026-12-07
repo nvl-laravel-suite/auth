@@ -5,6 +5,8 @@ All notable changes to `nvl/auth` are documented here.
 
 ## [Unreleased]
 
+## [7.2.1] - 2026-12-07
+
 ### Security
 
 - The default `LaravelGateAuthManagementAccess` honours the `features.rbac.settings.super_admin_role` shortcut only while `features.rbac.enabled` is true. With RBAC disabled, the default, a role of that name no longer grants every `nvl.auth.*` ability; define those abilities in the host Gate or enable RBAC.
@@ -16,6 +18,12 @@ All notable changes to `nvl/auth` are documented here.
 - `AuthUserReader::paginate()` and `AuthMemberships::paginate()` now default `$perPage` to `null`, which applies `features.principal_management.settings.per_page` and `features.memberships.settings.per_page` (25 by default), bounded by `maximum_per_page`.
 - Remove the unread `ownership.delivery` configuration key and its `nvl:auth:configure` preset output. Auth sends no mail, so delivery is always host-owned; a leftover key in a published configuration is ignored.
 - Document that `AuthUsers::updateProfile()` ignores its optional grant and context; profile updates need no recent authentication and a supplied grant is not spent.
+
+<!-- NVL GENERATED CHANGES START -->
+### Changed
+
+- Waves 1-3 correctness, security, curl reuse, and skill fixes across 15 packages
+<!-- NVL GENERATED CHANGES END -->
 
 ## [7.2.0] - 2026-11-17
 
