@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace Nvl\Auth\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Nvl\Auth\Database\Factories\OwnerMembershipFactory;
 use Nvl\Auth\Definitions\Tables\AuthTables;
 use Nvl\Auth\Enums\MembershipStatus;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
-use Nvl\Support\Ownership\Traits\HasOwnership;
-use Nvl\Support\Ownership\ValueObjects\OwnershipDefinition;
+use Nvl\Auth\Exceptions\AuthException;
 
 /**
- * One principal's optional membership in a canonical native owner.
+ * One principal's optional membership in a polymorphic owner model.
  *
+ * @property string $owner_type
+ * @property string $owner_id
  * @property string $subject_type
  * @property string $subject_id
  * @property MembershipStatus $status
@@ -23,33 +24,32 @@ use Nvl\Support\Ownership\ValueObjects\OwnershipDefinition;
  * @property int $revision
  *
  * @api
- *
- * @property string|null $owner_scope_key
- * @property string|null $owner_reference
  */
-class OwnerMembership extends Membership implements Ownable
+class OwnerMembership extends Membership
 {
     /** @use HasFactory<OwnerMembershipFactory> */
     use HasFactory;
 
-    use HasOwnership;
-
     protected $table = AuthTables::AuthMemberships;
 
-    protected $fillable = ['subject_type', 'subject_id', 'status', 'is_owner', 'revision'];
+    protected $fillable = ['owner_type', 'owner_id', 'subject_type', 'subject_id', 'status', 'is_owner', 'revision'];
 
     protected $attributes = ['status' => 'active', 'is_owner' => false, 'revision' => 1];
 
-    /** Resolve native storage independently of the compatibility base table. */
+    /** Resolve membership storage independently of any compatibility base table. */
     public function getTable(): string
     {
-        return $this->table ?? throw new OwnershipConfigurationInvalid('Owner membership storage requires an explicit table.');
+        return $this->table ?? throw AuthException::invalidConfiguration('Owner membership storage requires an explicit table.');
     }
 
-    /** Preserve the fixed operational ownership declaration. */
-    final public static function ownershipDefinition(): OwnershipDefinition
+    /**
+     * Resolve the polymorphic owner model that holds this membership.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function owner(): MorphTo
     {
-        return OwnershipDefinition::captured();
+        return $this->morphTo();
     }
 
     /** @return array<string, string> */
@@ -59,7 +59,7 @@ class OwnerMembership extends Membership implements Ownable
     }
 
     /**
-     * Return the ownership-native fixture factory.
+     * Return the runtime membership fixture factory.
      *
      * @internal
      */

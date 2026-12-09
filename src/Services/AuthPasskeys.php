@@ -18,7 +18,6 @@ use Nvl\Auth\Enums\AuthenticationDestination;
 use Nvl\Auth\Enums\AuthenticationMethod;
 use Nvl\Auth\Enums\AuthFeature;
 use Nvl\Auth\Enums\FeatureOperation;
-use Nvl\Auth\Enums\OwnerAuthenticationPurpose;
 use Nvl\Auth\Enums\RecentAuthenticationPurpose;
 use Nvl\Auth\Events\AccountSecurityChanged;
 use Nvl\Auth\Exceptions\AuthException;
@@ -33,7 +32,6 @@ use Nvl\Auth\ValueObjects\PasskeyCeremonyOptions;
 use Nvl\Auth\ValueObjects\PasskeyCredential;
 use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 use Throwable;
 
 /**
@@ -46,23 +44,23 @@ final readonly class AuthPasskeys
     use IssuesAuthenticationProofs;
 
     /** Create the passkey enrollment and authentication service. */
-    public function __construct(private FeatureGate $features, private AuthConfiguration $configuration, private Container $container, private SecretHasher $hasher, private AuthAuditRecorder $audits, private OwnerAuthenticationChallengeIntents $ownerIntents, private PasskeyInputValidator $input, private PrincipalSecurity $security, private AuthSubjectResolver $subjects, private AuthIdentityChallenges $records, private RecentAuthenticationProofs $recent, private UsableAccountAuthenticationPolicy $nativeRemoval, private AccountAuthenticationPolicy $removalPolicy, private DomainEventDispatcher $securityEvents) {}
+    public function __construct(private FeatureGate $features, private AuthConfiguration $configuration, private Container $container, private SecretHasher $hasher, private AuthAuditRecorder $audits, private PasskeyInputValidator $input, private PrincipalSecurity $security, private AuthSubjectResolver $subjects, private AuthIdentityChallenges $records, private RecentAuthenticationProofs $recent, private UsableAccountAuthenticationPolicy $nativeRemoval, private AccountAuthenticationPolicy $removalPolicy, private DomainEventDispatcher $securityEvents) {}
 
     /**
      * Begin one passkey authentication ceremony.
      */
-    public function beginAuthentication(?Authenticatable $subject = null, ?OwnerReference $owner = null, ?string $sessionBinding = null, ?AuthenticationRequestContext $context = null): PasskeyCeremonyOptions
+    public function beginAuthentication(?Authenticatable $subject = null, ?string $sessionBinding = null, ?AuthenticationRequestContext $context = null): PasskeyCeremonyOptions
     {
-        return $this->beginNativeAuthentication($subject, $owner, $sessionBinding, $context, AuthenticationDestination::Session);
+        return $this->beginNativeAuthentication($subject, $sessionBinding, $context, AuthenticationDestination::Session);
     }
 
     /** Begin a subject-bound passkey ceremony exclusively for recent authentication. */
     public function beginReauthentication(Authenticatable $subject, AuthenticationRequestContext $context): PasskeyCeremonyOptions
     {
-        return $this->beginNativeAuthentication($subject, null, $context->sessionBinding, $context, AuthenticationDestination::Reauthentication);
+        return $this->beginNativeAuthentication($subject, $context->sessionBinding, $context, AuthenticationDestination::Reauthentication);
     }
 
-    private function beginNativeAuthentication(?Authenticatable $subject, ?OwnerReference $owner, ?string $sessionBinding, ?AuthenticationRequestContext $context, AuthenticationDestination $destination): PasskeyCeremonyOptions
+    private function beginNativeAuthentication(?Authenticatable $subject, ?string $sessionBinding, ?AuthenticationRequestContext $context, AuthenticationDestination $destination): PasskeyCeremonyOptions
     {
         $this->features->assertAllowed(AuthFeature::Passkeys, FeatureOperation::Use);
         if ($context === null) {
@@ -87,9 +85,8 @@ final readonly class AuthPasskeys
             throw new AuthException('passkey_provider_unavailable', 'The passkey ceremony could not be started.', 502, previous: $exception);
         }
         $connection = (new Challenge)->getConnectionName();
-        DB::connection($connection)->transaction(function () use ($options, $reference, $subject, $owner, $sessionBinding, $context, $destination): void {
+        DB::connection($connection)->transaction(function () use ($options, $reference, $subject, $context, $destination): void {
             $challenge = $this->records->create(['type' => 'passkey_authentication', 'purpose' => 'passkey_authentication', 'subject_type' => $reference?->type, 'subject_id' => $reference?->identifier, 'secret_hash' => $this->hasher->hash('passkey-ceremony', $options->ceremonyId), 'payload' => [...$options->state, '_native_context' => $context->facts(), '_native_destination' => $destination->value], 'max_attempts' => 1, 'expires_at' => $options->expiresAt]);
-            $this->ownerIntents->attach($challenge, $owner, $sessionBinding, OwnerAuthenticationPurpose::PasskeyLogin, 'passkey', $reference);
             $this->audits->record('passkey.authentication_started', subject: $reference, actor: $subject, metadata: ['challenge_id' => $challenge->identifier()]);
         }, 3);
 
@@ -127,23 +124,27 @@ final readonly class AuthPasskeys
         return $options;
     }
 
-    /** Verify a browser ceremony and recover only its server-owned tenant context.
+    /**
+     * Verify a browser ceremony and issue the authentication proof.
+     *
      * @param  array<string, mixed>  $data
      * @return array{subject: SubjectReference, proof: IssuedAuthenticationProof, requestContext: AuthenticationRequestContext}
      */
-    public function finishAuthentication(#[\SensitiveParameter] array $data, ?OwnerReference $requestedOwner = null, ?string $sessionBinding = null): array
+    public function finishAuthentication(#[\SensitiveParameter] array $data, ?string $sessionBinding = null): array
     {
         $this->features->assertAllowed(AuthFeature::Passkeys, FeatureOperation::Use);
         $data = $this->validateFinishPasskeyAuthentication($data);
 
-        return $this->finishAuthenticationFinish($data, $requestedOwner, $sessionBinding);
+        return $this->finishAuthenticationFinish($data, $sessionBinding);
     }
 
-    /** Verify a passkey assertion against its stored ceremony and issue the authentication proof.
+    /**
+     * Verify a passkey assertion against its stored ceremony and issue the authentication proof.
+     *
      * @param  array<string, mixed>  $data
      * @return array{subject: SubjectReference, proof: IssuedAuthenticationProof, requestContext: AuthenticationRequestContext}
      */
-    private function finishAuthenticationFinish(#[\SensitiveParameter] array $data, ?OwnerReference $requestedOwner = null, ?string $sessionBinding = null): array
+    private function finishAuthenticationFinish(#[\SensitiveParameter] array $data, ?string $sessionBinding = null): array
     {
         $data = $this->validateFinishPasskeyAuthentication($data);
         $this->input->validate($data['ceremonyId'], $data['response']);
@@ -161,8 +162,7 @@ final readonly class AuthPasskeys
         if ($nativeContext->sessionBinding !== $sessionBinding) {
             throw new AuthException('authentication_binding_invalid', 'The browser binding does not match.', 422);
         }
-        $ownerContext = $this->ownerIntents->context($snapshot, $requestedOwner, $sessionBinding);
-        $proofContext = $ownerContext === null ? $nativeContext : AuthenticationRequestContext::fromFacts([...$ownerContext->facts(), 'guardName' => $nativeContext->guardName, 'sessionBinding' => $nativeContext->sessionBinding]);
+        $proofContext = $nativeContext;
         $candidate = null;
         $principal = null;
         $revision = null;

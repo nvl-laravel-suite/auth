@@ -17,7 +17,6 @@ use Laravel\Sanctum\HasApiTokens;
 use Laravel\Sanctum\NewAccessToken;
 use Laravel\Sanctum\PersonalAccessToken;
 use Nvl\Auth\Contracts\ApiTokenManager;
-use Nvl\Auth\Contracts\OwnerBoundApiTokenManager;
 use Nvl\Auth\Contracts\SecurityTokenContainment;
 use Nvl\Auth\Contracts\TransactionalApiTokenManager;
 use Nvl\Auth\Exceptions\AuthException;
@@ -25,18 +24,16 @@ use Nvl\Auth\Results\IssuedApiToken;
 use Nvl\Auth\Services\AuthConfiguration;
 use Nvl\Auth\Services\AuthModelRegistry;
 use Nvl\Auth\Support\ModelKey;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 
 /**
  * Manages personal access tokens directly in Sanctum's authoritative table.
  */
-final class SanctumApiTokenManager implements ApiTokenManager, OwnerBoundApiTokenManager, SecurityTokenContainment, TransactionalApiTokenManager
+final class SanctumApiTokenManager implements ApiTokenManager, SecurityTokenContainment, TransactionalApiTokenManager
 {
     /**
      * Create the namespaced Sanctum adapter.
      */
-    public function __construct(private readonly AuthConfiguration $configuration, private readonly OwnershipBoundary $boundary) {}
+    public function __construct(private readonly AuthConfiguration $configuration) {}
 
     /** {@inheritDoc} */
     public function connection(Authenticatable $subject): Connection
@@ -99,7 +96,6 @@ final class SanctumApiTokenManager implements ApiTokenManager, OwnerBoundApiToke
 
         return DB::connection($connection)->transaction(function () use ($data, $model): IssuedApiToken {
             $created = $this->createToken($model, $data);
-            $created->accessToken->forceFill($this->boundary->attributes('auth.tokens'))->save();
 
             return new IssuedApiToken($this->snapshot($created->accessToken->refresh()), $created->plainTextToken);
         }, 3);
@@ -166,20 +162,6 @@ final class SanctumApiTokenManager implements ApiTokenManager, OwnerBoundApiToke
         return $deleted;
     }
 
-    /** Resolve only a live persisted subject-owned token; an ambient scope never supplies its owner. */
-    public function ownerForToken(Authenticatable $subject, string $tokenId): ?OwnerReference
-    {
-        $model = $this->subject($subject);
-        $token = $this->tokens($model)->getModel();
-        $row = $token->getConnection()->table($token->getTable())->useWritePdo()->where($token->getKeyName(), $tokenId)->where('tokenable_type', $model->getMorphClass())->where('tokenable_id', $model->getKey())->whereRaw($this->managedNamePredicate($token->getConnection()), $this->managedNameBindings())->first();
-        if ($row === null || ! is_string($row->owner_reference ?? null) || $row->expires_at !== null && (! is_string($row->expires_at) || CarbonImmutable::parse($row->expires_at)->isPast())) {
-            return null;
-        }
-        $reference = OwnerReference::fromJson($row->owner_reference);
-
-        return $row->owner_scope_key === $reference->scopeKey() ? $reference : null;
-    }
-
     /**
      * Require a Sanctum-capable Eloquent subject.
      */
@@ -236,9 +218,8 @@ final class SanctumApiTokenManager implements ApiTokenManager, OwnerBoundApiToke
     private function managedTokens(Model $subject): Builder
     {
         $relation = $this->tokens($subject);
-        $query = $relation->whereRaw($this->managedNamePredicate($relation->getRelated()->getConnection()), $this->managedNameBindings())->getQuery();
 
-        return $this->boundary->query($query, 'auth.tokens');
+        return $relation->whereRaw($this->managedNamePredicate($relation->getRelated()->getConnection()), $this->managedNameBindings())->getQuery();
     }
 
     /**

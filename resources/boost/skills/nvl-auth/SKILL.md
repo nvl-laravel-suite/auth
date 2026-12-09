@@ -41,8 +41,7 @@ Scheduling `nvl:auth:prune` requires a host `SystemMutationAccess` policy approv
 database transaction. Retention uses one cutoff and `cleanup.batch_size` bounded
 batches (default 250, range 1..1000), reauthorizes each batch, and retains completed
 batches if a later batch fails. Retry safely; audits and security revisions remain.
-Native Ownership requires reviewed adoption and live admission.
-Owner intents and membership facts never become an implicit privileged execution scope.
+Owner memberships and principal facts never become an implicit privileged execution scope.
 Historical actor IDs and `AuthExecutionContext::facts` are attribution, not queue authority.
 Select host principal mapping/identity adapters deliberately.
 

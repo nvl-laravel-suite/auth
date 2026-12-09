@@ -57,9 +57,7 @@ final class AuthTables
 
     public const string AuthMemberships = 'nvl_auth_owner_memberships';
 
-    public const string OwnerMembershipLocks = 'nvl_auth_owner_membership_locks';
-
-    public const string OwnerAuthenticationIntents = 'nvl_auth_owner_authentication_intents';
+    public const string AuthMembershipLocks = 'nvl_auth_owner_membership_locks';
 
     /** Return one configured logical or historical package table. */
     public static function get(string $key): string

@@ -40,8 +40,6 @@ use Nvl\Auth\ValueObjects\InvitationIssuanceContext;
 use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Auth\ValueObjects\SystemMutationContext;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Contracts\OwnershipContext;
 
 /**
  * Complete native AuthInvitations operations.
@@ -53,7 +51,7 @@ final readonly class AuthInvitations
     private AuthCommittedAudit $committedAudits;
 
     /** Create the invitation lifecycle service. */
-    public function __construct(private FeatureGate $features, private AuthDeliveryContext $deliveryContext, private MutationAuthorizer $mutations, private OwnerInvitations $owned, private SecretHasher $hasher, private InvitationRecipientProof $recipientProof, private Container $container, private OwnershipBoundary $boundary, private OwnerMembershipAssignments $assignments, private ManagementAuthorizer $authorization, private AuthPipeline $pipeline, private AuthAuditRecorder $audits, AuthCommittedAudit $committedAudits, private DomainEventDispatcher $domainEvents, private OwnershipContext $ownerContext, private AuthConfiguration $configuration, private OpaqueTokenFactory $tokens, private AuthModelRegistry $models, private PasswordValidationRules $passwordPolicy, private InvitationPrincipalResolver $principalResolver, private ?InvitationDeliveryMetadataPolicy $deliveryMetadata = null)
+    public function __construct(private FeatureGate $features, private MutationAuthorizer $mutations, private SecretHasher $hasher, private InvitationRecipientProof $recipientProof, private Container $container, private ManagementAuthorizer $authorization, private AuthPipeline $pipeline, private AuthAuditRecorder $audits, AuthCommittedAudit $committedAudits, private DomainEventDispatcher $domainEvents, private AuthConfiguration $configuration, private OpaqueTokenFactory $tokens, private AuthModelRegistry $models, private PasswordValidationRules $passwordPolicy, private InvitationPrincipalResolver $principalResolver, private ?InvitationDeliveryMetadataPolicy $deliveryMetadata = null)
     {
         $this->committedAudits = $committedAudits->withRecorder($this->audits);
     }
@@ -64,9 +62,6 @@ final readonly class AuthInvitations
     public function accept(string $token, Authenticatable $subject): Invitation
     {
         $this->features->assertAllowed(AuthFeature::Invitations, FeatureOperation::Use);
-        if (config('nvl-auth.ownership.scoped') === true) {
-            return $this->owned->accept($token, $subject);
-        }
         $reference = SubjectReference::fromAuthenticatable($subject);
 
         return $this->pipeline->run('invitation_accepted', new AuthPipelineContext('invitation_accepted', subject: $reference), function () use ($reference, $subject, $token): Invitation {
@@ -107,30 +102,22 @@ final readonly class AuthInvitations
         $data = $this->validateStoreInvitation($data);
         $context ??= new InvitationIssuanceContext;
         $actor = $this->mutations->authorize($authority, 'nvl.auth.invitations.create');
-        $ownership = $this->boundary->attributes('auth.invitations');
-        $nativeOwner = config('nvl-auth.ownership.scoped') === true ? $this->ownerContext->requireOwner() : null;
-        if ($nativeOwner !== null && ! $actor instanceof Authenticatable) {
-            throw new AuthException('forbidden', 'Owned invitation issuance requires an authenticated issuer.', 403);
-        }
         if ($data['roles'] !== [] || $data['permissions'] !== []) {
             $this->features->assertAllowed(AuthFeature::Rbac, FeatureOperation::Update);
-            if ($nativeOwner === null) {
-                $this->mutations->authorize($authority, 'nvl.auth.users.manageAccess');
-            }
+            $this->mutations->authorize($authority, 'nvl.auth.users.manageAccess');
         }
         $recipient = PrincipalEmailIdentity::normalize($data['recipient']);
         $recipientHash = $this->hasher->hash('invitation-recipient', $recipient);
-        $ownershipKey = $nativeOwner?->scopeKey() ?? (is_string($ownership['ownership_key'] ?? null) ? $ownership['ownership_key'] : 'platform');
-        $activeKey = $this->hasher->hash('active-invitation', $ownershipKey."\x00".$recipientHash."\x00".$data['purpose']);
-        $grants = $nativeOwner === null ? ['roles' => $data['roles'], 'permissions' => $data['permissions']] : $this->assignments->canonicalIdentifiers($data['roles'], $data['permissions']);
+        $activeKey = $this->hasher->hash('active-invitation', "platform\x00".$recipientHash."\x00".$data['purpose']);
+        $grants = ['roles' => $data['roles'], 'permissions' => $data['permissions']];
         $actorReference = $actor instanceof Authenticatable ? SubjectReference::fromAuthenticatable($actor) : null;
 
-        return $this->pipeline->run('invitation_issued', new AuthPipelineContext('invitation_issued', ['recipient_hash' => $recipientHash, 'purpose' => $data['purpose'], 'context' => $data['context']], $actorReference), function () use ($activeKey, $actor, $actorReference, $context, $data, $grants, $ownership, $recipient, $recipientHash): array {
+        return $this->pipeline->run('invitation_issued', new AuthPipelineContext('invitation_issued', ['recipient_hash' => $recipientHash, 'purpose' => $data['purpose'], 'context' => $data['context']], $actorReference), function () use ($activeKey, $actor, $actorReference, $context, $data, $grants, $recipient, $recipientHash): array {
             $connection = (new Invitation)->getConnectionName();
             try {
-                return DB::connection($connection)->transaction(function () use ($actor, $activeKey, $actorReference, $data, $context, $connection, $recipient, $recipientHash, $grants, $ownership): array {
-                    $this->boundary->query(Invitation::query(), 'auth.invitations')->where('active_key', $activeKey)->where('expires_at', '<=', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::now('UTC')))->update(['active_key' => null]);
-                    $duplicate = $this->boundary->query(Invitation::query(), 'auth.invitations')->where('active_key', $activeKey)->exists();
+                return DB::connection($connection)->transaction(function () use ($actor, $activeKey, $actorReference, $data, $context, $connection, $recipient, $recipientHash, $grants): array {
+                    Invitation::query()->where('active_key', $activeKey)->where('expires_at', '<=', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::now('UTC')))->update(['active_key' => null]);
+                    $duplicate = Invitation::query()->where('active_key', $activeKey)->exists();
                     if ($duplicate) {
                         throw $this->createDuplicateInvitation();
                     }
@@ -138,10 +125,10 @@ final readonly class AuthInvitations
                     $messageId = (string) Str::uuid();
                     $expiresAt = $context->expiresAt ?? CarbonImmutable::now('UTC')->addHours($this->configuration->integerBetween('features.invitations.settings.ttl_hours', 72, 1, 8760));
                     $invitation = new Invitation(['token_hash' => $this->hasher->hash('invitation-token', $token), 'active_key' => $activeKey, 'recipient' => $recipient, 'recipient_hash' => $recipientHash, 'context_hash' => $data['context'] === null ? null : $this->hasher->hash('invitation-context', trim($data['context'])), 'type' => $data['type'], 'purpose' => $data['purpose'], 'inviter_type' => $actorReference?->type, 'inviter_id' => $actorReference?->identifier, 'roles' => $grants['roles'], 'permissions' => $grants['permissions'], 'metadata' => [...$data['metadata'], 'return_path' => $context->returnPath], 'resend_count' => 0, 'current_delivery_message_id' => $messageId, 'delivery_status' => InvitationDeliveryStatus::Pending, 'last_sent_at' => CarbonImmutable::now('UTC'), 'expires_at' => $expiresAt]);
-                    $invitation->forceFill($ownership)->save();
+                    $invitation->save();
                     $delivery = new AuthDeliveryRequest(messageId: $messageId, feature: AuthFeature::Invitations, type: AuthMessageType::Invitation, recipient: $recipient, payload: ['invitation_id' => $invitation->identifier(), 'token' => $token, 'type' => $data['type'], 'purpose' => $data['purpose'], 'return_path' => $context->returnPath], expiresAt: $expiresAt, locale: $data['locale'], metadata: ['invitation_id' => $invitation->identifier(), 'context' => $data['context']], invitation: ($this->deliveryMetadata ?? new InvitationDeliveryMetadataPolicy($this->configuration))->deliveryData($invitation));
                     $this->committedAudits->record(DB::connection($connection), 'invitation.issued', actor: $actor, metadata: ['invitation_id' => $invitation->identifier(), 'purpose' => $data['purpose']]);
-                    $this->domainEvents->dispatch(new AuthDeliveryRequested($delivery, $this->deliveryContext->capture(false)), $invitation->getConnection());
+                    $this->domainEvents->dispatch(new AuthDeliveryRequested($delivery), $invitation->getConnection());
 
                     return ['invitation' => $invitation, 'token' => $token];
                 }, 3);
@@ -209,7 +196,7 @@ final readonly class AuthInvitations
             throw new InvalidArgumentException('Invitation contexts must contain between one and 191 characters.');
         }
         $filters = $this->validateInvitationIndexQuery(['types' => $types]);
-        $invitation = $this->boundary->query(Invitation::query(), 'auth.invitations')->where('recipient_hash', $this->hasher->hash('invitation-recipient', $recipient))->where('purpose', $purpose)->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::now('UTC')))->when($filters['types'] !== null, fn ($query) => $query->whereIn('type', $filters['types']))->when($context !== null, fn ($query) => $query->where('context_hash', $this->hasher->hash('invitation-context', (string) $context)))->latest('created_at')->orderByDesc('id')->first();
+        $invitation = Invitation::query()->where('recipient_hash', $this->hasher->hash('invitation-recipient', $recipient))->where('purpose', $purpose)->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::now('UTC')))->when($filters['types'] !== null, fn ($query) => $query->whereIn('type', $filters['types']))->when($context !== null, fn ($query) => $query->where('context_hash', $this->hasher->hash('invitation-context', (string) $context)))->latest('created_at')->orderByDesc('id')->first();
         if (! $invitation instanceof Invitation) {
             return null;
         }
@@ -228,7 +215,7 @@ final readonly class AuthInvitations
         $this->features->assertAllowed(AuthFeature::Invitations, FeatureOperation::Read);
         $filters = $this->validateInvitationIndexQuery($filters);
         $this->authorization->authorize($actor, 'nvl.auth.invitations.viewAny');
-        $query = $this->boundary->query(Invitation::query(), 'auth.invitations')->when($filters['recipient'] !== null, fn ($query) => $query->where('recipient_hash', $this->hasher->hash('invitation-recipient', PrincipalEmailIdentity::normalize((string) $filters['recipient']))))->when($filters['type'] !== null, fn ($query) => $query->where('type', $filters['type']))->when($filters['types'] !== null, fn ($query) => $query->whereIn('type', $filters['types']))->when($filters['purpose'] !== null, fn ($query) => $query->where('purpose', $filters['purpose']))->when($filters['expiresAfter'] !== null, fn ($query) => $query->where('expires_at', '>=', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::parse($filters['expiresAfter'])->utc())))->when($filters['expiresBefore'] !== null, fn ($query) => $query->where('expires_at', '<=', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::parse($filters['expiresBefore'])->utc())))->when($filters['context'] !== null, fn ($query) => $query->where('context_hash', $this->hasher->hash('invitation-context', trim((string) $filters['context']))));
+        $query = Invitation::query()->when($filters['recipient'] !== null, fn ($query) => $query->where('recipient_hash', $this->hasher->hash('invitation-recipient', PrincipalEmailIdentity::normalize((string) $filters['recipient']))))->when($filters['type'] !== null, fn ($query) => $query->where('type', $filters['type']))->when($filters['types'] !== null, fn ($query) => $query->whereIn('type', $filters['types']))->when($filters['purpose'] !== null, fn ($query) => $query->where('purpose', $filters['purpose']))->when($filters['expiresAfter'] !== null, fn ($query) => $query->where('expires_at', '>=', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::parse($filters['expiresAfter'])->utc())))->when($filters['expiresBefore'] !== null, fn ($query) => $query->where('expires_at', '<=', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::parse($filters['expiresBefore'])->utc())))->when($filters['context'] !== null, fn ($query) => $query->where('context_hash', $this->hasher->hash('invitation-context', trim((string) $filters['context']))));
         match ($filters['lifecycle']) {
             'active' => $query->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', AuthInstantCast::forQuery((new Invitation)->getConnection(), CarbonImmutable::now('UTC'))),
             'accepted' => $query->whereNotNull('accepted_at'),
@@ -246,9 +233,6 @@ final readonly class AuthInvitations
     public function preview(string $token): Invitation
     {
         $this->features->assertAllowed(AuthFeature::Invitations, FeatureOperation::Read);
-        if (config('nvl-auth.ownership.scoped') === true) {
-            return $this->owned->preview($token);
-        }
         /** @var Invitation|null $invitation */
         $invitation = Invitation::query()->where('token_hash', $this->hasher->hash('invitation-token', $token))->first();
         if (! $invitation instanceof Invitation || ! $invitation->isUsable()) {
@@ -268,7 +252,7 @@ final readonly class AuthInvitations
         $connection = (new Invitation)->getConnectionName();
         DB::connection($connection)->transaction(function () use ($failureCode, $invitationId, $messageId, $occurredAt, $status): void {
             /** @var Invitation|null $invitation */
-            $invitation = ModelKey::where($this->boundary->query(Invitation::query(), 'auth.invitations'), $invitationId)->lockForUpdate()->first();
+            $invitation = ModelKey::where(Invitation::query(), $invitationId)->lockForUpdate()->first();
             if (! $invitation instanceof Invitation) {
                 throw new AuthException('invitation_unavailable', 'The invitation is unavailable.', 404);
             }
@@ -321,9 +305,6 @@ final readonly class AuthInvitations
     {
         $this->features->assertAllowed(AuthFeature::Invitations, FeatureOperation::Use);
         $data = $this->validateAcceptInvitation($data);
-        if (config('nvl-auth.ownership.scoped') === true) {
-            return $this->owned->register($data, $authenticatedRecipient);
-        }
 
         return $this->registerRegister($data, $authenticatedRecipient);
     }
@@ -414,7 +395,7 @@ final readonly class AuthInvitations
 
         return DB::connection($connection)->transaction(function () use ($authority, $connection, $context, $identifier, $locale): array {
             /** @var Invitation $locked */
-            $locked = ModelKey::where($this->boundary->query(Invitation::query(), 'auth.invitations'), $identifier)->lockForUpdate()->firstOrFail();
+            $locked = ModelKey::where(Invitation::query(), $identifier)->lockForUpdate()->firstOrFail();
             $actor = $this->mutations->authorize($authority, 'nvl.auth.invitations.resend', $locked);
             if (! $locked->isUsable()) {
                 throw new AuthException('invitation_unavailable', 'The invitation is no longer active.', 410);
@@ -427,7 +408,7 @@ final readonly class AuthInvitations
             $messageId = (string) Str::uuid();
             $locked->forceFill(['token_hash' => $this->hasher->hash('invitation-token', $token), 'resend_count' => $locked->resend_count + 1, 'current_delivery_message_id' => $messageId, 'delivery_status' => InvitationDeliveryStatus::Pending, 'delivery_attempted_at' => null, 'delivered_at' => null, 'delivery_failed_at' => null, 'delivery_failure_code' => null, 'last_sent_at' => CarbonImmutable::now('UTC'), 'expires_at' => $context->expiresAt ?? $locked->expires_at])->save();
             $delivery = new AuthDeliveryRequest(messageId: $messageId, feature: AuthFeature::Invitations, type: AuthMessageType::Invitation, recipient: $locked->recipient, payload: ['invitation_id' => $locked->identifier(), 'token' => $token, 'type' => $locked->type, 'purpose' => $locked->purpose, 'return_path' => $context->returnPath ?? (is_array($locked->metadata) ? $locked->metadata['return_path'] ?? null : null)], expiresAt: $locked->expires_at, locale: $locale, metadata: ['invitation_id' => $locked->identifier(), 'resend' => true], invitation: ($this->deliveryMetadata ?? new InvitationDeliveryMetadataPolicy($this->configuration))->deliveryData($locked));
-            $this->domainEvents->dispatch(new AuthDeliveryRequested($delivery, $this->deliveryContext->capture(false)), $locked->getConnection());
+            $this->domainEvents->dispatch(new AuthDeliveryRequested($delivery), $locked->getConnection());
             $this->committedAudits->record(DB::connection($connection), 'invitation.resent', actor: $actor, metadata: ['invitation_id' => $locked->identifier()]);
 
             return ['invitation' => $locked, 'token' => $token];
@@ -457,7 +438,7 @@ final readonly class AuthInvitations
 
         return DB::connection($connection)->transaction(function () use ($authority, $connection, $identifier): Invitation {
             /** @var Invitation $locked */
-            $locked = ModelKey::where($this->boundary->query(Invitation::query(), 'auth.invitations'), $identifier)->lockForUpdate()->firstOrFail();
+            $locked = ModelKey::where(Invitation::query(), $identifier)->lockForUpdate()->firstOrFail();
             $actor = $this->mutations->authorize($authority, 'nvl.auth.invitations.revoke', $locked);
             if ($locked->revoked_at === null && $locked->accepted_at === null) {
                 $locked->forceFill(['active_key' => null, 'revoked_at' => CarbonImmutable::now('UTC')])->save();

@@ -10,9 +10,6 @@ use Illuminate\Contracts\Container\Container;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 use Nvl\Auth\ValueObjects\SubjectReference;
-use Nvl\Ownership\Contracts\OwnershipRunner;
-use Nvl\Ownership\Services\OwnerIdentityResolver;
-use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -40,7 +37,9 @@ final class AuthExecutionContext
         }
     }
 
-    /** Re-admit the durable grant before exposing a target; caller fields never establish an overlay.
+    /**
+     * Re-admit the durable grant before exposing a target; caller fields never establish an overlay.
+     *
      * @template TResult
      *
      * @param  Closure(Authenticatable, Authenticatable): TResult  $callback
@@ -61,20 +60,15 @@ final class AuthExecutionContext
                 $tracker->track($admitted['target']);
                 $tracker->clearRelations();
             }
-            $execute = function () use ($admitted, $a, $t, $callback): mixed {
-                $this->active = ['actor_type' => $a->type, 'actor_id' => $a->identifier, 'effective_subject_type' => $t->type, 'effective_subject_id' => $t->identifier, 'impersonation_id' => $admitted['grant']->identifier()];
+            $this->active = [
+                'actor_type' => $a->type,
+                'actor_id' => $a->identifier,
+                'effective_subject_type' => $t->type,
+                'effective_subject_id' => $t->identifier,
+                'impersonation_id' => $admitted['grant']->identifier(),
+            ];
 
-                return $callback($admitted['target'], $admitted['actor']);
-            };
-            $owner = $admitted['grant']->owner_reference;
-            if ($owner !== null) {
-                $reference = OwnerReference::fromArray($owner);
-                $model = $this->container->make(OwnerIdentityResolver::class)->resolve($reference);
-
-                return $this->container->make(OwnershipRunner::class)->run($model, $admitted['target'], $execute);
-            }
-
-            return $execute();
+            return $callback($admitted['target'], $admitted['actor']);
         } finally {
             $this->active = null;
             if ($rbac) {

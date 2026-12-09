@@ -28,7 +28,6 @@ use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Auth\ValueObjects\SystemMutationContext;
 use Nvl\Support\Auth\CanonicalActorResolver;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipContext;
 
 /**
  * Complete durable grant lifecycle; request overlays separately re-admit this authority.
@@ -37,7 +36,7 @@ use Nvl\Support\Ownership\Contracts\OwnershipContext;
  */
 final readonly class AuthImpersonation
 {
-    public function __construct(private FeatureGate $features, private AuthenticationSessions $transitions, private AuthBrowserSessions $sessions, private RecentAuthenticationProofs $recent, private PrincipalSecurity $security, private CanonicalActorResolver $canonical, private AuthSubjectResolver $subjects, private PrincipalEligibility $eligibility, private ImpersonationAccess $access, private OwnershipContext $ownership, private AuthOwnerAdmission $owners, private AuthAuditRecorder $audits, private AuthPipeline $pipeline, private SecretHasher $hasher, private MutationAuthorizer $management, private AuthOperationBoundary $operations, private AuthConfiguration $configuration, private DomainEventDispatcher $events) {}
+    public function __construct(private FeatureGate $features, private AuthenticationSessions $transitions, private AuthBrowserSessions $sessions, private RecentAuthenticationProofs $recent, private PrincipalSecurity $security, private CanonicalActorResolver $canonical, private AuthSubjectResolver $subjects, private PrincipalEligibility $eligibility, private ImpersonationAccess $access, private AuthAuditRecorder $audits, private AuthPipeline $pipeline, private SecretHasher $hasher, private MutationAuthorizer $management, private AuthOperationBoundary $operations, private AuthConfiguration $configuration, private DomainEventDispatcher $events) {}
 
     /** @param array<string, mixed> $data */
     public function start(Authenticatable $actor, Authenticatable $target, #[\SensitiveParameter] string $recentProof, array $data, AuthenticationRequestContext $context): Impersonation
@@ -50,10 +49,9 @@ final readonly class AuthImpersonation
         }
         $data = ['reason' => trim($data['reason']), 'durationSeconds' => $duration];
         [$actor, $target] = $this->principals($actor, $target);
-        $owner = $this->ownership->snapshot()->owner;
         $this->assertAccess($actor, $target);
 
-        return $actor->getConnection()->transaction(function () use ($actor, $target, $recentProof, $data, $context, $owner): Impersonation {
+        return $actor->getConnection()->transaction(function () use ($actor, $target, $recentProof, $data, $context): Impersonation {
             [$actorRevision, $targetRevision] = $this->lock($actor, $target);
             $browser = $this->browser($actor, $context);
             $existing = Impersonation::query()->where('browser_session_id', $browser->identifier())->whereNotNull('active_session_key')->lockForUpdate()->first();
@@ -65,15 +63,15 @@ final readonly class AuthImpersonation
                 $this->audits->record('impersonation.expired', subject: new SubjectReference($existing->effective_subject_type, $existing->effective_subject_id), actor: $actor, metadata: ['grant_id' => $existing->identifier()]);
                 $this->fact($existing, 'expired', $actor);
             }
-            $created = $this->pipeline->run('impersonation_started', new AuthPipelineContext('impersonation_started', ['durationSeconds' => $data['durationSeconds']], SubjectReference::fromAuthenticatable($actor)), function () use ($actor, $target, $recentProof, $data, $context, $owner, $actorRevision, $targetRevision, $browser): Impersonation {
+            $created = $this->pipeline->run('impersonation_started', new AuthPipelineContext('impersonation_started', ['durationSeconds' => $data['durationSeconds']], SubjectReference::fromAuthenticatable($actor)), function () use ($actor, $target, $recentProof, $data, $context, $actorRevision, $targetRevision, $browser): Impersonation {
                 $this->assertAccess($actor, $target);
                 $this->recent->consume($actor, $recentProof, RecentAuthenticationPurpose::ImpersonationStart, $context);
                 $this->assertAccess($actor, $target);
                 $a = SubjectReference::fromAuthenticatable($actor);
                 $t = SubjectReference::fromAuthenticatable($target);
                 $now = CarbonImmutable::now('UTC');
-                $grant = Impersonation::query()->create(['actor_type' => $a->type, 'actor_id' => $a->identifier, 'effective_subject_type' => $t->type, 'effective_subject_id' => $t->identifier, 'browser_session_id' => $browser->identifier(), 'guard_name' => $context->guardName, 'actor_revision' => $actorRevision, 'target_revision' => $targetRevision, 'reason' => trim($data['reason']), 'owner_reference' => $owner?->toArray(), 'active_session_key' => $this->hasher->hash('native-impersonation-active', $browser->identifier()), 'started_at' => $now, 'expires_at' => $now->addSeconds($data['durationSeconds'])]);
-                $this->audits->record('impersonation.granted', subject: $t, actor: $actor, metadata: ['grant_id' => $grant->identifier(), 'owner' => $grant->owner_reference, 'browser_session_id' => $browser->identifier()]);
+                $grant = Impersonation::query()->create(['actor_type' => $a->type, 'actor_id' => $a->identifier, 'effective_subject_type' => $t->type, 'effective_subject_id' => $t->identifier, 'browser_session_id' => $browser->identifier(), 'guard_name' => $context->guardName, 'actor_revision' => $actorRevision, 'target_revision' => $targetRevision, 'reason' => trim($data['reason']), 'active_session_key' => $this->hasher->hash('native-impersonation-active', $browser->identifier()), 'started_at' => $now, 'expires_at' => $now->addSeconds($data['durationSeconds'])]);
+                $this->audits->record('impersonation.granted', subject: $t, actor: $actor, metadata: ['grant_id' => $grant->identifier(), 'browser_session_id' => $browser->identifier()]);
                 $this->fact($grant, 'granted', $actor);
 
                 return $grant;
@@ -108,7 +106,7 @@ final readonly class AuthImpersonation
             $grant = Impersonation::query()->whereKey($snapshot->identifier())->lockForUpdate()->first();
             $a = SubjectReference::fromAuthenticatable($actor);
             $t = SubjectReference::fromAuthenticatable($target);
-            if ($grant === null || $grant->actor_type !== $a->type || $grant->actor_id !== $a->identifier || $grant->effective_subject_type !== $t->type || $grant->effective_subject_id !== $t->identifier || $grant->stopped_at !== null || $grant->active_session_key === null || $grant->browser_session_id !== $browser->identifier() || $grant->guard_name !== $context->guardName || $grant->actor_revision !== $actorRevision || $grant->target_revision !== $targetRevision || $grant->owner_reference !== $this->ownership->snapshot()->owner?->toArray()) {
+            if ($grant === null || $grant->actor_type !== $a->type || $grant->actor_id !== $a->identifier || $grant->effective_subject_type !== $t->type || $grant->effective_subject_id !== $t->identifier || $grant->stopped_at !== null || $grant->active_session_key === null || $grant->browser_session_id !== $browser->identifier() || $grant->guard_name !== $context->guardName || $grant->actor_revision !== $actorRevision || $grant->target_revision !== $targetRevision) {
                 throw $this->invalid();
             }
             if (! $grant->expires_at->isFuture()) {
@@ -148,7 +146,7 @@ final readonly class AuthImpersonation
             return $this->pipeline->run('impersonation_stopped', new AuthPipelineContext('impersonation_stopped', subject: $reference), function () use ($grant, $actor, $reason): Impersonation {
                 if ($grant->stopped_at === null) {
                     $grant->update(['stopped_at' => now(), 'stop_reason' => $reason, 'active_session_key' => null]);
-                    $this->audits->record('impersonation.stopped', subject: new SubjectReference($grant->effective_subject_type, $grant->effective_subject_id), actor: $actor, metadata: ['grant_id' => $grant->identifier(), 'owner' => $grant->owner_reference, 'reason' => $reason]);
+                    $this->audits->record('impersonation.stopped', subject: new SubjectReference($grant->effective_subject_type, $grant->effective_subject_id), actor: $actor, metadata: ['grant_id' => $grant->identifier(), 'reason' => $reason]);
                     $this->fact($grant, 'stopped', $actor);
                 }
 
@@ -171,7 +169,7 @@ final readonly class AuthImpersonation
             $actor = $this->management->authorize($authority, 'nvl.auth.impersonations.revoke', $grant);
             if ($grant->stopped_at === null) {
                 $grant->update(['stopped_at' => now(), 'stop_reason' => 'administrative', 'active_session_key' => null]);
-                $this->audits->record('impersonation.revoked', subject: new SubjectReference($grant->effective_subject_type, $grant->effective_subject_id), actor: $actor, metadata: ['grant_id' => $grant->identifier(), 'impersonator_type' => $grant->actor_type, 'impersonator_id' => $grant->actor_id, 'owner' => $grant->owner_reference, 'reason' => $reason, ...$this->management->metadata($authority)]);
+                $this->audits->record('impersonation.revoked', subject: new SubjectReference($grant->effective_subject_type, $grant->effective_subject_id), actor: $actor, metadata: ['grant_id' => $grant->identifier(), 'impersonator_type' => $grant->actor_type, 'impersonator_id' => $grant->actor_id, 'reason' => $reason, ...$this->management->metadata($authority)]);
                 $this->fact($grant, 'revoked', $actor);
             }
 
@@ -222,17 +220,9 @@ final readonly class AuthImpersonation
 
     private function assertAccess(Authenticatable $actor, Authenticatable $target): void
     {
-        $snapshot = $this->ownership->snapshot();
-        if ($snapshot->publicSite !== null) {
-            throw $this->invalid();
-        }
         $this->eligibility->assertEligible($this->canonical->resolve($actor), AuthenticationPurpose::CredentialLogin);
         $this->eligibility->assertEligible($this->canonical->resolve($target), AuthenticationPurpose::CredentialLogin);
-        if ($snapshot->owner !== null) {
-            $this->owners->assertAllowed($actor);
-            $this->owners->assertAllowed($target);
-        }
-        $this->access->assertAllowed($actor, $target, $snapshot->owner);
+        $this->access->assertAllowed($actor, $target);
     }
 
     private function fact(Impersonation $grant, string $operation, ?Authenticatable $operator): void

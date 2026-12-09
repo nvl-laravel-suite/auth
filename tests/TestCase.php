@@ -34,7 +34,7 @@ abstract class TestCase extends AuthTestCase
         $config = $this->app->make('config');
 
         return md5(serialize([
-            Arr::only($config->all(), ['auth', 'nvl-auth', 'nvl-core', 'nvl-ownership', 'permission']),
+            Arr::only($config->all(), ['auth', 'nvl-auth', 'nvl-core', 'permission']),
             $config->get('database.connections.'.$config->get('database.default')),
         ]));
     }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Nvl\Auth\Services;
 
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Support\Str;
 use JsonException;
 use Nvl\Auth\Contracts\AuthAuditContextProvider;
 use Nvl\Auth\Enums\AuthFeature;
@@ -15,20 +14,24 @@ use Nvl\Auth\Models\AuthAudit;
 use Nvl\Auth\ValueObjects\AuthEventContext;
 use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipReadiness;
-use Nvl\Support\Ownership\Enums\OwnershipContextMode;
 
 /**
- * Persists an Auth audit against an already-captured ownership context.
+ * Persists an Auth audit row with verified execution attribution.
  *
  * @internal
  */
 final readonly class AuthAuditWriter
 {
     /** Create the audit row writer. */
-    public function __construct(private AuthConfiguration $configuration, private AuthAuditContextProvider $request, private DomainEventDispatcher $domainEvents, private OwnershipReadiness $readiness, private AuthExecutionContext $execution) {}
+    public function __construct(
+        private AuthConfiguration $configuration,
+        private AuthAuditContextProvider $request,
+        private DomainEventDispatcher $domainEvents,
+        private AuthExecutionContext $execution,
+    ) {}
 
-    /** @param array<string, mixed> $metadata
+    /**
+     * @param  array<string, mixed>  $metadata
      * @param  array{}|array{actor_type: string, actor_id: string, effective_subject_type: string, effective_subject_id: string, impersonation_id: string}|null  $attribution
      */
     public function write(AuthEventContext $context, string $action, string $outcome, ?SubjectReference $subject, ?Authenticatable $actor, ?string $clientId, array $metadata, ?array $attribution = null): ?AuthAudit
@@ -58,33 +61,24 @@ final readonly class AuthAuditWriter
         }
         $actorReference = $attribution !== [] ? new SubjectReference($attribution['actor_type'], $attribution['actor_id']) : ($actor instanceof Authenticatable ? SubjectReference::fromAuthenticatable($actor) : null);
 
-        return (new AuthAudit)->getConnection()->transaction(function () use ($context, $action, $outcome, $subject, $actorReference, $clientId, $metadata): AuthAudit {
-            $audit = $this->persist($context, ['action' => $action, 'outcome' => $outcome, 'subject_type' => $subject?->type, 'subject_id' => $subject?->identifier, 'actor_type' => $actorReference?->type, 'actor_id' => $actorReference?->identifier, 'client_id' => $clientId, 'ip_address' => $this->configuration->boolean('features.audit.settings.capture_ip', true) ? $this->bounded($this->request->ipAddress(), 64) : null, 'user_agent' => $this->configuration->boolean('features.audit.settings.capture_user_agent', true) ? $this->bounded($this->request->userAgent(), 1024) : null, 'request_id' => $this->bounded($this->request->requestId(), 128), 'metadata' => $metadata]);
+        return (new AuthAudit)->getConnection()->transaction(function () use ($action, $outcome, $subject, $actorReference, $clientId, $metadata): AuthAudit {
+            $audit = AuthAudit::query()->create([
+                'action' => $action,
+                'outcome' => $outcome,
+                'subject_type' => $subject?->type,
+                'subject_id' => $subject?->identifier,
+                'actor_type' => $actorReference?->type,
+                'actor_id' => $actorReference?->identifier,
+                'client_id' => $clientId,
+                'ip_address' => $this->configuration->boolean('features.audit.settings.capture_ip', true) ? $this->bounded($this->request->ipAddress(), 64) : null,
+                'user_agent' => $this->configuration->boolean('features.audit.settings.capture_user_agent', true) ? $this->bounded($this->request->userAgent(), 1024) : null,
+                'request_id' => $this->bounded($this->request->requestId(), 128),
+                'metadata' => $metadata,
+            ]);
             $this->domainEvents->dispatch(new AuthAuditRecorded($audit->identifier()), $audit->getConnection());
 
             return $audit;
         });
-    }
-
-    /** Persist only a closed identity-audit family outside normal owner admission.
-     * @param  array<string,mixed>  $attributes
-     */
-    private function persist(AuthEventContext $context, array $attributes): AuthAudit
-    {
-        if (config('nvl-auth.ownership.scoped') !== true || $context->mode !== OwnershipContextMode::Central) {
-            return AuthAudit::query()->create($attributes);
-        }
-        $action = $attributes['action'] ?? null;
-        $allowed = ['impersonation.', 'registration.', 'authentication.', 'session.', 'client.', 'password.', 'magic_link.', 'magic_links.', 'security_code.', 'security_codes.', 'email_verification.', 'email_change.', 'email.verified', 'profile.', 'account.', 'totp.', 'passkey.', 'recovery_code.', 'recovery_codes.', 'social_identity.', 'membership.discovery'];
-        if (! is_string($action) || ($attributes['client_id'] ?? null) !== null || ! array_any($allowed, static fn (string $prefix): bool => str_starts_with($action, $prefix))) {
-            throw AuthException::invalidConfiguration('Only the closed central identity audit families can use this writer.');
-        }
-        $this->readiness->assertActive('auth.audits');
-        $record = new AuthAudit;
-        $record->forceFill([...$attributes, 'id' => (string) Str::uuid(), 'owner_scope_key' => 'central', 'owner_reference' => null, 'created_at' => now(), 'updated_at' => now()]);
-        $record->getConnection()->table($record->getTable())->insert($record->getAttributes());
-
-        return $record->newFromBuilder($record->getAttributes());
     }
 
     /** Truncate an optional value to a maximum number of bytes. */

@@ -52,7 +52,6 @@ use Nvl\Auth\Tests\Fixtures\RejectLoginStage;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 use Nvl\Auth\ValueObjects\AuthPipelineContext;
 use Nvl\Auth\ValueObjects\InvitationIssuanceContext;
-use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 use PragmaRX\Google2FA\Google2FA;
 
 it('preserves host and runtime hidden attributes alongside mapped authentication secrets', function (): void {
@@ -593,7 +592,7 @@ it('treats malformed identifiers as not found without aborting the caller transa
     config(['nvl-auth.features.managed_sessions.enabled' => true, 'nvl-auth.features.impersonation.enabled' => true, 'nvl-auth.features.social_identities.enabled' => true, 'nvl-auth.features.invitations.enabled' => true, 'nvl-auth.features.magic_links.enabled' => true, 'nvl-auth.features.clients.enabled' => true]);
     app()->instance(ImpersonationAccess::class, new class implements ImpersonationAccess
     {
-        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void {}
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target): void {}
     });
     $actor = $this->user('malformed.actor@example.test');
     $store = app('session.store');

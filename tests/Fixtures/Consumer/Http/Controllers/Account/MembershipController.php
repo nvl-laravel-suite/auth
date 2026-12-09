@@ -14,7 +14,7 @@ final class MembershipController extends AuthenticatedController
     public function index(Request $request, AuthMemberships $action): JsonResponse
     {
         return response()->json([
-            'data' => $action->own($this->subject($request)),
+            'data' => $action->activeForSubject($this->subject($request)),
             'code' => 'memberships_listed', 'message' => trans('nvl-auth::responsecode.memberships_listed'),
         ]);
     }

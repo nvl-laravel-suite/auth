@@ -20,7 +20,6 @@ use Nvl\Auth\Services\AuthSchemaManager;
 use Nvl\Auth\Services\ConfiguredPolicyAuthManagementAccess;
 use Nvl\Auth\Services\LaravelGateAuthManagementAccess;
 use Nvl\Auth\Tests\Fixtures\EmbeddedRolePolicy;
-use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 
 it('reports the complete feature inventory in table and JSON formats', function (): void {
     $this->artisan('nvl:auth:features')->assertSuccessful();
@@ -305,7 +304,7 @@ it('rejects a configured policy model from the wrong management group', function
 it('keeps host route choices outside native service readiness', function (): void {
     Artisan::call('nvl:auth:doctor', ['--strict' => true, '--format' => 'json']);
     $baseline = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
-    config(['nvl-auth.ownership.host_routes' => [], 'nvl-auth.routes.enabled' => true]);
+    config(['nvl-auth.routes.enabled' => true]);
     Artisan::call('nvl:auth:doctor', ['--strict' => true, '--format' => 'json']);
     expect(json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR))->toBe($baseline);
     Route::get('/fixture-auth-login', static fn (): string => 'login')->name('fixture.auth.login');
@@ -345,7 +344,7 @@ it('fails readiness while impersonation keeps the denying default policy or mana
     config(['nvl-auth.features.managed_sessions.settings.admission_integrated' => true, 'session.driver' => 'database']);
     app()->instance(ImpersonationAccess::class, new class implements ImpersonationAccess
     {
-        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void {}
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target): void {}
     });
     $checks = collect(app(AuthDoctor::class)->inspect())->keyBy('name');
 

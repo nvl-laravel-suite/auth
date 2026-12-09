@@ -108,7 +108,7 @@ final readonly class AuthPipeline
             return null;
         }
         try {
-            $protected = array_intersect_key($result->getAttributes(), array_flip(['subject_type', 'subject_id', 'actor_type', 'actor_id', 'effective_subject_type', 'effective_subject_id', 'browser_session_id', 'guard_name', 'provider', 'provider_user_id_hash', 'credential_id_hash', 'tokenable_type', 'tokenable_id', 'owner_scope_key', 'owner_reference', 'security_revision']));
+            $protected = array_intersect_key($result->getAttributes(), array_flip(['subject_type', 'subject_id', 'actor_type', 'actor_id', 'effective_subject_type', 'effective_subject_id', 'browser_session_id', 'guard_name', 'provider', 'provider_user_id_hash', 'credential_id_hash', 'tokenable_type', 'tokenable_id', 'security_revision']));
             $principal = $result instanceof Authenticatable ? [$result->getAuthPassword(), $result->getRememberToken()] : null;
             if ($result instanceof User) {
                 $principal = [$principal, $result->getEmailForVerification(), $result->hasVerifiedEmail(), $result->isAuthenticationAllowed()];

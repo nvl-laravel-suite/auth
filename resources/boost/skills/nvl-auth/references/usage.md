@@ -226,7 +226,7 @@ Managed sessions use `AuthBrowserSessions` authoritative grants and optional nat
 
 ## Owner membership, RBAC and bounded reads
 
-`nvl-auth.ownership.scoped=true` requires native Ownership resource registration, reviewed principal/membership adoption and live admission. Complete `OwnerReference`/subject references and owner-intent nonce/purpose/session/provider bindings are trusted native values, not request tenant IDs. `OwnerAuthenticationIntents` issue/consume an exact one-use owner selection intent; selection admission does not enter a privileged execution scope. Membership provision/enroll/status/transfer/revoke retain expected revisions, owner constraints and principal eligibility.
+Membership provision/enroll/status/transfer/revoke retain expected revisions, owner constraints and principal eligibility. Membership records identify host-owned polymorphic owner relationships and never establish an implicit privileged execution scope; bind `AuthManagementAccess` to enforce every host policy decision.
 
 RBAC catalogs/templates use `PermissionCatalogProvider`, `RoleTemplateProvider`, native registries and `RbacPrincipalAccess`. Choose principal/role/permission models before boot. Catalog sync transacts on configured Permission storage. Template application/sync, combined sync and bootstrap require Role and Permission on the same actual connection and reject splits before writing; success audit follows that source's outer commit. Role hierarchy/cycles, protected system fields and super-admin assignment remain native policy. Do not reproduce native pivot writes or cache invalidation in controllers.
 

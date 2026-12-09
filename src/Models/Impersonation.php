@@ -20,7 +20,6 @@ use Nvl\Auth\Support\AuthInstantCast;
  * @property int $actor_revision
  * @property int $target_revision
  * @property string $reason
- * @property array<string, mixed>|null $owner_reference
  * @property string|null $active_session_key
  * @property CarbonImmutable $started_at
  * @property CarbonImmutable $expires_at
@@ -43,13 +42,13 @@ final class Impersonation extends AuthModel
 
     protected $table = self::TABLE;
 
-    protected $fillable = ['actor_type', 'actor_id', 'effective_subject_type', 'effective_subject_id', 'browser_session_id', 'guard_name', 'actor_revision', 'target_revision', 'reason', 'owner_reference', 'active_session_key', 'started_at', 'expires_at', 'stopped_at', 'stop_reason'];
+    protected $fillable = ['actor_type', 'actor_id', 'effective_subject_type', 'effective_subject_id', 'browser_session_id', 'guard_name', 'actor_revision', 'target_revision', 'reason', 'active_session_key', 'started_at', 'expires_at', 'stopped_at', 'stop_reason'];
 
-    protected $hidden = ['reason', 'owner_reference', 'active_session_key'];
+    protected $hidden = ['reason', 'active_session_key'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['actor_revision' => 'integer', 'target_revision' => 'integer', 'reason' => 'encrypted', 'owner_reference' => 'encrypted:array', 'started_at' => AuthInstantCast::class, 'expires_at' => AuthInstantCast::class, 'stopped_at' => AuthInstantCast::class];
+        return ['actor_revision' => 'integer', 'target_revision' => 'integer', 'reason' => 'encrypted', 'started_at' => AuthInstantCast::class, 'expires_at' => AuthInstantCast::class, 'stopped_at' => AuthInstantCast::class];
     }
 }

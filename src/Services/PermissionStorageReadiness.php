@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace Nvl\Auth\Services;
 
-use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository;
 use Nvl\Auth\Exceptions\AuthException;
-use Nvl\Ownership\Services\OwnershipDatabaseConstraints;
-use Nvl\Support\Ownership\Contracts\OwnershipReadiness;
 use Throwable;
 
 /**
@@ -22,35 +19,14 @@ final class PermissionStorageReadiness
 
     private ?AuthException $failure = null;
 
-    private bool $awaitingOwnerActivation = false;
-
     /** Retain live configuration and the package role model boundary. */
-    public function __construct(private readonly Repository $configuration, private readonly AuthModelRegistry $models, private readonly Container $container) {}
+    public function __construct(private readonly Repository $configuration, private readonly AuthModelRegistry $models) {}
 
-    /** Recheck transitional readiness until the coordinator publishes active Auth storage. */
+    /** Reset memoized readiness checks for the current scope. */
     public function invalidate(): void
     {
         $this->teams = null;
         $this->failure = null;
-        $this->awaitingOwnerActivation = true;
-    }
-
-    /** Recheck live RBAC references and immutable pivots at every native scope entry. */
-    public function assertOwnerTeams(): void
-    {
-        $this->container->make(OwnershipReadiness::class)->assertActive('auth.roles');
-        $class = $this->models->roleClass();
-        $role = new $class;
-        $connection = $role->getConnection();
-        $constraints = $this->container->make(OwnershipDatabaseConstraints::class);
-        foreach (['model_has_roles', 'model_has_permissions'] as $key) {
-            $table = $this->configuration->get('permission.table_names.'.$key);
-            if (! is_string($table)) {
-                throw AuthException::invalidConfiguration('Native RBAC requires canonical pivot table metadata.');
-            }
-            $constraints->assertProtected($connection, $table);
-        }
-        $constraints->assertReference($connection, $role->getTable(), 'parent_id', $role->getTable(), $role->getKeyName());
     }
 
     /** Initialize team state only after adopted storage can be verified. */
@@ -76,20 +52,20 @@ final class PermissionStorageReadiness
                 }
             }
             $teams = false;
-            if ($this->configuration->get('nvl-auth.ownership.scoped') === true) {
-                $this->container->make(OwnershipReadiness::class)->assertActive('auth.roles');
-                foreach (['roles', 'model_has_roles', 'model_has_permissions'] as $key) {
-                    if (! $schema->hasColumn($tables[$key], 'owner_scope_key')) {
-                        throw AuthException::invalidConfiguration('Owner teams require their native partition columns.');
+            if ($this->configuration->get('permission.teams') === true) {
+                $teamKey = $this->configuration->get('permission.column_names.team_foreign_key', 'team_id');
+                if (is_string($teamKey) && $teamKey !== '') {
+                    $teams = true;
+                    foreach (['roles', 'model_has_roles', 'model_has_permissions'] as $key) {
+                        $table = $tables[$key] ?? null;
+                        if (! is_string($table) || ! $schema->hasColumn($table, $teamKey)) {
+                            $teams = false;
+                            break;
+                        }
                     }
                 }
-                $teams = true;
             }
-
-            if ($teams || ! $this->awaitingOwnerActivation) {
-                $this->teams = $teams;
-                $this->awaitingOwnerActivation = false;
-            }
+            $this->teams = $teams;
             $this->configuration->set('permission.teams', $teams);
 
             return $teams;

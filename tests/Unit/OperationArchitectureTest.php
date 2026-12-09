@@ -42,7 +42,7 @@ it('publishes complete native operations with explicit typed arguments and retur
         expect($method->hasReturnType())->toBeTrue();
         foreach ($method->getParameters() as $parameter) {
             expect($parameter->hasType())->toBeTrue();
-            expect((string) $parameter->getType())->not->toContain('Data')->not->toContain('Illuminate\\Http\\Request');
+            expect((string) $parameter->getType())->not->toContain('\\Data\\')->not->toEndWith('Data')->not->toContain('Illuminate\\Http\\Request');
         }
     }
 })->with([

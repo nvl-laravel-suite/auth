@@ -7,8 +7,10 @@ namespace Nvl\Auth\Models;
 use Nvl\Auth\Enums\MembershipStatus;
 
 /**
- * Supplies neutral membership identity and lifecycle to native ownership.
+ * Supplies neutral membership identity and lifecycle for polymorphic owners.
  *
+ * @property string $owner_type
+ * @property string $owner_id
  * @property string $subject_type
  * @property string $subject_id
  * @property MembershipStatus $status

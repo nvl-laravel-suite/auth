@@ -13,18 +13,16 @@ use Nvl\Auth\Enums\AuthFeature;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\Permission;
 use Nvl\Auth\Models\Role;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Contracts\OwnershipContext;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Validates canonical tenant roles and fixed vocabulary permissions before assignment.
+ * Validates canonical roles and fixed vocabulary permissions before assignment.
  *
  * @internal
  */
 final readonly class OwnerMembershipAssignments
 {
-    public function __construct(private OwnershipBoundary $boundary,
-        private OwnershipContext $ownership,
+    public function __construct(
         private AuthModelRegistry $models,
         private AuthConfiguration $configuration,
         private Container $container,
@@ -34,7 +32,7 @@ final readonly class OwnerMembershipAssignments
      * @param  list<string>  $roles
      * @param  list<string>  $permissions
      */
-    public function sync(Authenticatable $principal, array $roles, array $permissions): void
+    public function sync(Authenticatable $principal, array $roles, array $permissions, ?Model $owner = null): void
     {
         if (! $this->configuration->featureEnabled(AuthFeature::Rbac)) {
             if ($roles !== [] || $permissions !== []) {
@@ -44,13 +42,31 @@ final readonly class OwnerMembershipAssignments
             return;
         }
         if (! $principal instanceof Model || ! method_exists($principal, 'syncRoles') || ! method_exists($principal, 'syncPermissions')) {
-            throw AuthException::invalidConfiguration('The membership principal must support tenant RBAC assignments.');
+            throw AuthException::invalidConfiguration('The membership principal must support RBAC assignments.');
         }
-        [$roleRecords, $permissionRecords] = $this->records($roles, $permissions);
-        setPermissionsTeamId($this->ownership->requireOwner()->scopeKey());
-        $principal->syncRoles($roleRecords);
-        $principal->syncPermissions($permissionRecords);
-        $this->container->make(RbacPrincipalTracker::class)->clearRelations();
+
+        $registrar = $this->registrar();
+        $scopedTeams = $owner instanceof Model && $registrar !== null && $registrar->teams;
+        $previousTeamId = $scopedTeams ? $registrar->getPermissionsTeamId() : null;
+
+        try {
+            if ($scopedTeams) {
+                $teamKey = $owner->getKey();
+                if (! is_string($teamKey) && ! is_int($teamKey)) {
+                    throw AuthException::invalidConfiguration('Scoped RBAC owner models require a scalar key.');
+                }
+                $registrar->setPermissionsTeamId($teamKey);
+            }
+
+            [$roleRecords, $permissionRecords] = $this->records($roles, $permissions, $scopedTeams ? $owner : null);
+            $principal->syncRoles($roleRecords);
+            $principal->syncPermissions($permissionRecords);
+            $this->container->make(RbacPrincipalTracker::class)->clearRelations();
+        } finally {
+            if ($scopedTeams) {
+                $registrar->setPermissionsTeamId($previousTeamId);
+            }
+        }
     }
 
     /**
@@ -60,7 +76,7 @@ final readonly class OwnerMembershipAssignments
      * @param  list<string>  $permissions
      * @return array{roles: list<string>, permissions: list<string>}
      */
-    public function canonicalIdentifiers(array $roles, array $permissions): array
+    public function canonicalIdentifiers(array $roles, array $permissions, ?Model $owner = null): array
     {
         if (! $this->configuration->featureEnabled(AuthFeature::Rbac)) {
             if ($roles !== [] || $permissions !== []) {
@@ -69,7 +85,7 @@ final readonly class OwnerMembershipAssignments
 
             return ['roles' => [], 'permissions' => []];
         }
-        [$roleRecords, $permissionRecords] = $this->records($roles, $permissions);
+        [$roleRecords, $permissionRecords] = $this->records($roles, $permissions, $owner);
 
         return [
             'roles' => array_values($roleRecords->map(static fn (Role $role): string => $role->id)->all()),
@@ -82,7 +98,7 @@ final readonly class OwnerMembershipAssignments
      * @param  list<string>  $permissions
      * @return array{0: Collection<int, Role>, 1: Collection<int, Permission>}
      */
-    private function records(array $roles, array $permissions): array
+    private function records(array $roles, array $permissions, ?Model $owner = null): array
     {
         $roleClass = $this->models->roleClass();
         $permissionClass = $this->models->permissionClass();
@@ -90,8 +106,14 @@ final readonly class OwnerMembershipAssignments
         // A name is never compared with the UUID key: PostgreSQL rejects a non-UUID value there instead of matching nothing.
         $roleIds = array_values(array_filter($roles, Str::isUuid(...)));
         $permissionIds = array_values(array_filter($permissions, Str::isUuid(...)));
-        $roleRecords = $this->boundary->query($roleClass::query(), 'auth.roles')->where('guard_name', $guard)
-            ->where(static fn ($query) => $query->whereIn('id', $roleIds)->orWhereIn('name', $roles))->get();
+        $roleQuery = $roleClass::query()->where('guard_name', $guard)
+            ->where(static fn ($query) => $query->whereIn('id', $roleIds)->orWhereIn('name', $roles));
+        $registrar = $this->registrar();
+        if ($owner instanceof Model && $registrar !== null && $registrar->teams) {
+            $teamColumn = $registrar->teamsKey;
+            $roleQuery->where(static fn ($query) => $query->whereNull($teamColumn)->orWhere($teamColumn, $owner->getKey()));
+        }
+        $roleRecords = $roleQuery->get();
         $permissionRecords = $permissionClass::query()->where('guard_name', $guard)
             ->where(static fn ($query) => $query->whereIn('id', $permissionIds)->orWhereIn('name', $permissions))->get();
         if ($roleRecords->count() !== count($roles) || $permissionRecords->count() !== count($permissions)) {
@@ -99,5 +121,14 @@ final readonly class OwnerMembershipAssignments
         }
 
         return [$roleRecords, $permissionRecords];
+    }
+
+    private function registrar(): ?PermissionRegistrar
+    {
+        if (! class_exists(PermissionRegistrar::class)) {
+            return null;
+        }
+
+        return $this->container->make(PermissionRegistrar::class);
     }
 }

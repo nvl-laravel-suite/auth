@@ -134,12 +134,6 @@
                     "required": true
                 },
                 {
-                    "name": "ownership",
-                    "type": "Nvl\\Support\\Ownership\\ValueObjects\\OwnershipJobEnvelope",
-                    "visibility": "public",
-                    "required": true
-                },
-                {
                     "name": "schemaVersion",
                     "type": "int",
                     "visibility": "public",
@@ -504,10 +498,6 @@
             "producers": [
                 {
                     "path": "packages/nvl/auth/src/Services/AuthInvitations.php",
-                    "trigger": "Invitation accepted."
-                },
-                {
-                    "path": "packages/nvl/auth/src/Services/OwnerInvitations.php",
                     "trigger": "Invitation accepted."
                 }
             ],
@@ -931,27 +921,17 @@
             "source": "packages/nvl/auth/src/ValueObjects/AuthEventContext.php",
             "public_fields": [
                 {
-                    "name": "mode",
-                    "type": "Nvl\\Support\\Ownership\\Enums\\OwnershipContextMode"
-                },
-                {
-                    "name": "owner",
-                    "type": "?Nvl\\Support\\Ownership\\ValueObjects\\OwnerReference"
+                    "name": "scope",
+                    "type": "string"
                 }
             ],
             "constructor_fields": [
                 {
-                    "name": "mode",
-                    "type": "Nvl\\Support\\Ownership\\Enums\\OwnershipContextMode",
-                    "visibility": "public",
-                    "required": true
-                },
-                {
-                    "name": "owner",
-                    "type": "?Nvl\\Support\\Ownership\\ValueObjects\\OwnerReference",
+                    "name": "scope",
+                    "type": "string",
                     "visibility": "public",
                     "required": false,
-                    "default_expression": "NULL"
+                    "default_expression": "'central'"
                 }
             ],
             "kind": "value_object"
@@ -1097,85 +1077,6 @@
                 }
             ],
             "kind": "value_object"
-        },
-        {
-            "class": "Nvl\\Support\\Ownership\\ValueObjects\\OwnerReference",
-            "source": "packages/nvl/core/support/src/Ownership/ValueObjects/OwnerReference.php",
-            "public_fields": [
-                {
-                    "name": "type",
-                    "type": "string"
-                },
-                {
-                    "name": "storage",
-                    "type": "string"
-                },
-                {
-                    "name": "keyType",
-                    "type": "string"
-                },
-                {
-                    "name": "key",
-                    "type": "string"
-                },
-                {
-                    "name": "version",
-                    "type": "int"
-                }
-            ],
-            "constructor_fields": [
-                {
-                    "name": "type",
-                    "type": "string",
-                    "visibility": "public",
-                    "required": true
-                },
-                {
-                    "name": "storage",
-                    "type": "string",
-                    "visibility": "public",
-                    "required": true
-                },
-                {
-                    "name": "keyType",
-                    "type": "string",
-                    "visibility": "public",
-                    "required": true
-                },
-                {
-                    "name": "key",
-                    "type": "string",
-                    "visibility": "public",
-                    "required": true
-                },
-                {
-                    "name": "version",
-                    "type": "int",
-                    "visibility": "public",
-                    "required": false,
-                    "default_expression": "1"
-                }
-            ],
-            "kind": "value_object"
-        },
-        {
-            "class": "Nvl\\Support\\Ownership\\ValueObjects\\OwnershipJobEnvelope",
-            "source": "packages/nvl/core/support/src/Ownership/ValueObjects/OwnershipJobEnvelope.php",
-            "public_fields": [
-                {
-                    "name": "data",
-                    "type": "array"
-                }
-            ],
-            "constructor_fields": [
-                {
-                    "name": "data",
-                    "type": "array",
-                    "visibility": "public",
-                    "required": true
-                }
-            ],
-            "kind": "value_object"
         }
     ],
     "aliases": [],
@@ -1194,7 +1095,6 @@
     "no_op_semantics": "Attempt, rejection, session and delivery observations can repeat for separate requests. Mutation events follow their writer branch; there is no generic cross-request deduplication. Native Laravel Verified and PasswordReset are framework events outside this catalog: Eloquent writers use their source commit boundary; non-Eloquent/custom updater paths retain synchronous behavior where no source connection seam exists.",
     "notes": [
         "Consumers own transport, formatting and listener retry policy.",
-        "AuthEventContext is immutable native ownership classification, not actor authority.",
-        "AuthDeliveryRequested implements OwnershipQueuedJob and supplies its immutable envelope via ownershipJobEnvelope()."
+        "AuthEventContext is immutable event classification, not actor authority."
     ]
 }

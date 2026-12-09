@@ -47,7 +47,7 @@ use Nvl\Support\Events\DomainEventDispatcher;
 final readonly class AuthUsers
 {
     /** Create the principal management service. */
-    public function __construct(private FeatureGate $features, private MutationAuthorizer $authorization, private UserLocator $users, private AuthAuditRecorder $audits, private PrincipalAttributeMapper $attributes, private PrincipalSessionContainment $sessions, private AuthMemberships $owners, private AuthOwnershipState $ownershipState, private DomainEventDispatcher $domainEvents, private ManagementAuthorizer $createAuthorization, private AuthModelRegistry $models, private Container $container, private AuthOperationBoundary $operations, private ManagementAuthorizer $updateAuthorization, private PasswordUpdater $passwords, private PasswordValidationRules $passwordPolicy, private CanonicalActorResolver $canonical, private PrincipalSecurity $security, private RecentAuthenticationProofs $recent, private AuthenticationSessions $browserSessions, private PrincipalExtensions $extensions, private AuthPipeline $pipeline) {}
+    public function __construct(private FeatureGate $features, private MutationAuthorizer $authorization, private UserLocator $users, private AuthAuditRecorder $audits, private PrincipalAttributeMapper $attributes, private PrincipalSessionContainment $sessions, private AuthMemberships $owners, private DomainEventDispatcher $domainEvents, private ManagementAuthorizer $createAuthorization, private AuthModelRegistry $models, private Container $container, private AuthOperationBoundary $operations, private ManagementAuthorizer $updateAuthorization, private PasswordUpdater $passwords, private PasswordValidationRules $passwordPolicy, private CanonicalActorResolver $canonical, private PrincipalSecurity $security, private RecentAuthenticationProofs $recent, private AuthenticationSessions $browserSessions, private PrincipalExtensions $extensions, private AuthPipeline $pipeline) {}
 
     /**
      * Apply one operation to at most one hundred principals.
@@ -121,9 +121,7 @@ final readonly class AuthUsers
         }
         $this->security->advance($user, $data['active'] ? 'principal_enabled' : 'principal_disabled');
         if (! $data['active']) {
-            if ($this->ownershipState->native()) {
-                $this->owners->assertPrincipalCanBeDisabled(SubjectReference::fromAuthenticatable($user));
-            }
+            $this->owners->assertPrincipalCanBeDisabled(SubjectReference::fromAuthenticatable($user));
             $this->sessions->contain($user, 'disabled', $context);
         }
 
@@ -137,9 +135,7 @@ final readonly class AuthUsers
             return true;
         }
         $this->security->advance($user, 'principal_deleted');
-        if ($this->ownershipState->native()) {
-            $this->owners->assertPrincipalCanBeDisabled(SubjectReference::fromAuthenticatable($user));
-        }
+        $this->owners->assertPrincipalCanBeDisabled(SubjectReference::fromAuthenticatable($user));
         $this->sessions->contain($user, 'deleted', $context);
 
         return (bool) $user->delete();
@@ -221,9 +217,7 @@ final readonly class AuthUsers
             $this->security->lock($user);
             $this->security->lockChallenges($user);
             $reference = SubjectReference::fromAuthenticatable($user);
-            if ($this->ownershipState->native()) {
-                $this->owners->assertPrincipalCanBeDisabled($reference);
-            }
+            $this->owners->assertPrincipalCanBeDisabled($reference);
             $this->security->advance($user, 'principal_deleted');
             $this->sessions->contain($user, 'self_deleted');
             $deleted = (bool) $user->delete();
@@ -269,9 +263,7 @@ final readonly class AuthUsers
             $user = $this->users->query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $actor = $this->authorization->authorize($authority, 'nvl.auth.users.delete', $user);
             $reference = SubjectReference::fromAuthenticatable($user);
-            if ($this->ownershipState->native()) {
-                $this->owners->assertPrincipalCanBeDisabled($reference);
-            }
+            $this->owners->assertPrincipalCanBeDisabled($reference);
             $this->security->advance($user, 'principal_deleted');
             $this->sessions->contain($user, 'deleted', $context);
             $deleted = (bool) $user->delete();

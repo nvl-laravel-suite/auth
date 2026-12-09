@@ -84,9 +84,6 @@ final readonly class AuthModelRegistry
             throw AuthException::invalidConfiguration('The configured RBAC principal must be an Eloquent Authenticatable model using Spatie Permission HasRoles.');
         }
         /** @var class-string<Model&Authenticatable> $configured */
-        if (config('nvl-auth.ownership.scoped') === true) {
-            $this->identities->register('auth.rbac-principal', $configured);
-        }
 
         return $configured;
     }
@@ -115,10 +112,6 @@ final readonly class AuthModelRegistry
         $configured = config("nvl-auth.{$path}", $default);
         if (! is_string($configured) || ! is_a($configured, $base, true)) {
             throw AuthException::invalidConfiguration("Auth model [{$path}] must extend [{$base}].");
-        }
-        if (config('nvl-auth.ownership.scoped') === true) {
-            $configured = (new ConfiguredModelResolver)->resolve($configured, $base);
-            $this->identities->registerReplacement('auth.models.'.strtolower((new \ReflectionClass($base))->getShortName()), $base, $configured);
         }
 
         return $configured;

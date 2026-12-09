@@ -5,6 +5,13 @@ All notable changes to `nvl/auth` are documented here.
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-09
+
+### Breaking Changes
+
+- Remove multi-tenant `nvl/ownership` isolation, adoption adapters, `owner_scope_key` triggers, and `OwnerAuthenticationIntent`.
+- Refactor `AuthMemberships`, `OwnerMembership`, and `OwnerMembershipLock` onto explicit polymorphic `owner_type`/`owner_id` columns for team/vendor memberships.
+
 ## [7.2.1] - 2026-12-07
 
 ### Security

@@ -10,8 +10,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Nvl\Auth\Database\Factories\ChallengeFactory;
 use Nvl\Auth\Definitions\Tables\AuthTables;
 use Nvl\Auth\Support\AuthInstantCast;
-use Nvl\Auth\Traits\HasAuthOwnership;
-use Nvl\Support\Ownership\Contracts\Ownable;
 
 /**
  * Stores one hashed magic-link, verification, or security-code challenge.
@@ -32,15 +30,10 @@ use Nvl\Support\Ownership\Contracts\Ownable;
  * @property CarbonImmutable|null $revoked_at
  *
  * @api
- *
- * @property string|null $owner_scope_key
- * @property string|null $owner_reference
  */
 #[UseFactory(ChallengeFactory::class)]
-final class Challenge extends AuthModel implements Ownable
+final class Challenge extends AuthModel
 {
-    use HasAuthOwnership;
-
     public const TABLE = AuthTables::Challenges;
 
     /** @use HasFactory<ChallengeFactory> */

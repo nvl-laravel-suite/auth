@@ -9,7 +9,7 @@ use Nvl\Auth\Enums\FeatureOperation;
 use Nvl\Auth\Exceptions\AuthException;
 
 /**
- * Enforces package ingress, feature flags, operation ownership, and dependencies.
+ * Enforces package ingress, feature flags, operation support, and dependencies.
  *
  * @api
  */
@@ -21,7 +21,6 @@ final readonly class FeatureGate
     public function __construct(
         private AuthConfiguration $configuration,
         private FeatureManifest $manifest,
-        private AuthOwnershipState $ownership,
         private AuthExecutionContext $execution,
     ) {}
 
@@ -65,8 +64,6 @@ final readonly class FeatureGate
             $this->execution->assertNativeMutationAllowed();
         }
         if ($this->allows($feature, $operation)) {
-            $this->ownership->configured();
-
             return;
         }
 

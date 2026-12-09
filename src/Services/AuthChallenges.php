@@ -49,7 +49,7 @@ final readonly class AuthChallenges
     use IssuesAuthenticationProofs;
 
     /** Create the magic-link and security-code challenge service. */
-    public function __construct(private FeatureGate $features, private AuthDeliveryContext $deliveryContext, private AuthSubjectResolver $subjects, private AuthenticationSessions $sessions, private AuthIdentityChallenges $records, private OpaqueTokenFactory $tokens, private SecretHasher $hasher, private AuthAuditRecorder $audits, private DomainEventDispatcher $domainEvents, private AuthConfiguration $configuration, private PrincipalAttributeMapper $principalAttributes, private AuthIdentifierResolver $identifiers, private PrincipalSecurity $security, private AuthCommittedAudit $committedAudits) {}
+    public function __construct(private FeatureGate $features, private AuthSubjectResolver $subjects, private AuthenticationSessions $sessions, private AuthIdentityChallenges $records, private OpaqueTokenFactory $tokens, private SecretHasher $hasher, private AuthAuditRecorder $audits, private DomainEventDispatcher $domainEvents, private AuthConfiguration $configuration, private PrincipalAttributeMapper $principalAttributes, private AuthIdentifierResolver $identifiers, private PrincipalSecurity $security, private AuthCommittedAudit $committedAudits) {}
 
     /**
      * Issue a token or numeric-code challenge.
@@ -96,7 +96,7 @@ final readonly class AuthChallenges
                 return DB::connection($connection)->transaction(function () use ($activeKey, $expiresAt, $feature, $locale, $maxAttempts, $messageType, $metadata, $normalizedRecipient, $payload, $purpose, $recipientHash, $secret, $secretHash, $subject, $fallbackCode, $secondarySecretHash): array {
                     $this->records->query()->where('active_key', $activeKey)->update(['active_key' => null, 'revoked_at' => AuthInstantCast::forQuery((new Challenge)->getConnection(), CarbonImmutable::now('UTC'))]);
                     $challenge = $this->records->create(['type' => $messageType->value, 'purpose' => $purpose, 'subject_type' => $subject?->type, 'subject_id' => $subject?->identifier, 'recipient_hash' => $recipientHash, 'secret_hash' => $secretHash, 'secondary_secret_hash' => $secondarySecretHash, 'active_key' => $activeKey, 'payload' => $payload, 'max_attempts' => $maxAttempts, 'expires_at' => $expiresAt]);
-                    $this->domainEvents->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: $feature, type: $messageType, recipient: $normalizedRecipient, payload: [...$payload, 'challenge_id' => $challenge->identifier(), 'secret' => $secret, 'code' => $fallbackCode, 'purpose' => $purpose], expiresAt: $expiresAt, locale: $locale, metadata: ['challenge_id' => $challenge->identifier(), ...$metadata], subject: $subject), $this->deliveryContext->capture(true)), $challenge->getConnection());
+                    $this->domainEvents->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: $feature, type: $messageType, recipient: $normalizedRecipient, payload: [...$payload, 'challenge_id' => $challenge->identifier(), 'secret' => $secret, 'code' => $fallbackCode, 'purpose' => $purpose], expiresAt: $expiresAt, locale: $locale, metadata: ['challenge_id' => $challenge->identifier(), ...$metadata], subject: $subject)), $challenge->getConnection());
                     $this->audits->record("{$feature->value}.issued", subject: $subject, metadata: ['challenge_id' => $challenge->identifier(), 'purpose' => $purpose]);
 
                     return ['challenge' => $challenge, 'secret' => $secret, 'fallbackCode' => $fallbackCode];
@@ -470,7 +470,7 @@ final readonly class AuthChallenges
                 'active_key' => $active, 'payload' => ['revision' => $revision, 'context' => $context->facts(), 'secretNamespace' => $secretNamespace], 'max_attempts' => $maximumAttempts, 'expires_at' => $expiresAt]);
             $this->domainEvents->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: $feature, type: $message, recipient: $recipient,
                 payload: ['challenge_id' => $challenge->identifier(), 'secret' => $secret, 'code' => $fallback, 'purpose' => $method->purpose()->value], expiresAt: $expiresAt, locale: $locale,
-                metadata: ['challenge_id' => $challenge->identifier()], subject: $reference), $this->deliveryContext->capture(true)), $challenge->getConnection());
+                metadata: ['challenge_id' => $challenge->identifier()], subject: $reference)), $challenge->getConnection());
             $this->committedAudits->withRecorder($this->audits)->record($challenge->getConnection(), $feature->value.'.issued', subject: $reference, metadata: ['challenge_id' => $challenge->identifier(), 'purpose' => $method->purpose()->value]);
 
             return ['challenge' => $challenge, 'secret' => $secret, 'fallbackCode' => $fallback];

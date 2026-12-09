@@ -11,19 +11,16 @@ use Nvl\Auth\Enums\AuthIdentityOperation;
 use Nvl\Auth\Enums\FeatureOperation;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\ValueObjects\SubjectReference;
-use Nvl\Support\Ownership\Contracts\OwnershipContext;
-use Nvl\Support\Ownership\Enums\OwnershipContextMode;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
- * Separates narrow central identity work from privileged platform administration.
+ * Admits central identity operations and validates persisted principals.
  *
  * @internal
  */
 final readonly class AuthOperationBoundary
 {
     /** Create the central-identity operation boundary. */
-    public function __construct(private FeatureGate $features, private AuthModelRegistry $models, private OwnershipContext $ownership, private AuthOwnershipState $state) {}
+    public function __construct(private FeatureGate $features, private AuthModelRegistry $models) {}
 
     /** Admit one central identity operation and, when given, require its subject to be a persisted principal. */
     public function central(AuthIdentityOperation $operation, ?Authenticatable $subject = null): void
@@ -51,23 +48,9 @@ final readonly class AuthOperationBoundary
         }
     }
 
-    /** Require explicit central admission for global administration under native ownership. */
-    public function requirePlatformAdministration(): void
-    {
-        if ($this->state->native()) {
-            if ($this->ownership->snapshot()->mode !== OwnershipContextMode::Central) {
-                throw new OwnershipViolation('Global Auth administration requires explicit central admission.');
-            }
+    /** Hook retained for global administration call sites. */
+    public function requirePlatformAdministration(): void {}
 
-            return;
-        }
-    }
-
-    /** Reject legacy RBAC entry points that mix platform and tenant-owned writes. */
-    public function rejectMixedRbacOperation(): void
-    {
-        if ($this->state->configured()) {
-            throw new AuthException('rbac_mixed_context_operation', 'This RBAC operation mixes platform and tenant-owned state.', 409);
-        }
-    }
+    /** Hook retained for RBAC call sites. */
+    public function rejectMixedRbacOperation(): void {}
 }

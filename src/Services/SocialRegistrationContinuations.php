@@ -26,7 +26,7 @@ use Nvl\Support\Events\DomainEventDispatcher;
  */
 final readonly class SocialRegistrationContinuations
 {
-    public function __construct(private AuthIdentityChallenges $records, private SecretHasher $hasher, private AuthConfiguration $configuration, private AuthDeliveryContext $delivery, private DomainEventDispatcher $events) {}
+    public function __construct(private AuthIdentityChallenges $records, private SecretHasher $hasher, private AuthConfiguration $configuration, private DomainEventDispatcher $events) {}
 
     public function lock(#[\SensitiveParameter] string $secret, AuthenticationRequestContext $context): Challenge
     {
@@ -93,7 +93,7 @@ final readonly class SocialRegistrationContinuations
             $this->records->create(['type' => 'social_registration_mailbox', 'purpose' => 'registration_mailbox', 'active_key' => $parent->identifier(), 'secret_hash' => $this->hasher->hash('native-registration-mailbox-'.$id, $code), 'payload' => ['nonce' => $id, 'parent' => $parent->identifier(), 'email' => $email], 'expires_at' => $expiry, 'max_attempts' => 5]);
             $parent->payload = [...$payload, 'mailboxRequests' => $requests + 1];
             $this->records->save($parent);
-            $this->events->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: AuthFeature::Registration, type: AuthMessageType::RegistrationEmailVerification, recipient: $email, payload: ['code' => $code], expiresAt: $expiry), $this->delivery->capture(true)), $parent->getConnection());
+            $this->events->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: AuthFeature::Registration, type: AuthMessageType::RegistrationEmailVerification, recipient: $email, payload: ['code' => $code], expiresAt: $expiry)), $parent->getConnection());
         });
     }
 

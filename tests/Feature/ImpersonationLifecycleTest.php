@@ -24,7 +24,6 @@ use Nvl\Auth\Services\AuthTokens;
 use Nvl\Auth\Services\AuthUsers;
 use Nvl\Auth\Tests\Fixtures\TestUser;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
-use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 
 it('denies impersonation by default and binds one expiring grant to its original browser', function (): void {
     config(['nvl-auth.features.managed_sessions.enabled' => true, 'nvl-auth.features.impersonation.enabled' => true]);
@@ -43,7 +42,7 @@ it('denies impersonation by default and binds one expiring grant to its original
     {
         public bool $allowed = true;
 
-        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target): void
         {
             if (! $this->allowed) {
                 throw new AuthException('forbidden', 'Permission removed.', 403);
@@ -73,7 +72,7 @@ it('captures original audit attribution and blocks sensitive native operations d
     config(['nvl-auth.features.managed_sessions.enabled' => true, 'nvl-auth.features.impersonation.enabled' => true]);
     app()->instance(ImpersonationAccess::class, new class implements ImpersonationAccess
     {
-        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void {}
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target): void {}
     });
     $actor = $this->user('admin@example.test');
     $target = $this->user();
@@ -104,7 +103,7 @@ it('rotates native browser binding through explicit start and stop transport wit
     config(['nvl-auth.features.managed_sessions.enabled' => true, 'nvl-auth.features.impersonation.enabled' => true]);
     app()->instance(ImpersonationAccess::class, new class implements ImpersonationAccess
     {
-        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void {}
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target): void {}
     });
     $actor = $this->user('admin@example.test');
     $target = $this->user();
@@ -132,7 +131,7 @@ it('commits expiry at the exact deadline and rejects an outer transaction before
     config(['nvl-auth.features.managed_sessions.enabled' => true, 'nvl-auth.features.impersonation.enabled' => true]);
     app()->instance(ImpersonationAccess::class, new class implements ImpersonationAccess
     {
-        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void {}
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target): void {}
     });
     $actor = $this->user('admin@example.test');
     $target = $this->user();
@@ -162,7 +161,7 @@ function impersonationScenario(TestUser $actor, TestUser $target): array
     config(['nvl-auth.features.managed_sessions.enabled' => true, 'nvl-auth.features.impersonation.enabled' => true]);
     app()->instance(ImpersonationAccess::class, new class implements ImpersonationAccess
     {
-        public function assertAllowed(Authenticatable $actor, Authenticatable $target, ?OwnerReference $owner): void {}
+        public function assertAllowed(Authenticatable $actor, Authenticatable $target): void {}
     });
     $store = app('session.store');
     $guard = auth()->guard('web');

@@ -9,7 +9,6 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Nvl\Auth\Enums\AuthFeature;
 use Nvl\Auth\Enums\FeatureOperation;
 use Nvl\Auth\Models\AuthAudit;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Complete native AuthAuditReader operations.
@@ -19,7 +18,7 @@ use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 final readonly class AuthAuditReader
 {
     /** Create the authorized audit trail reader. */
-    public function __construct(private FeatureGate $features, private ManagementAuthorizer $authorization, private OwnershipBoundary $boundary) {}
+    public function __construct(private FeatureGate $features, private ManagementAuthorizer $authorization) {}
 
     /**
      * Return a bounded audit page.
@@ -31,7 +30,7 @@ final readonly class AuthAuditReader
         $this->features->assertAllowed(AuthFeature::Audit, FeatureOperation::Read);
         $this->authorization->authorize($actor, 'nvl.auth.audits.viewAny');
 
-        return $this->boundary->query(AuthAudit::query(), 'auth.audits')->latest()->orderByDesc('id')->paginate(max(1, min($perPage, 100)));
+        return AuthAudit::query()->latest()->orderByDesc('id')->paginate(max(1, min($perPage, 100)));
     }
 
     /**
@@ -41,7 +40,7 @@ final readonly class AuthAuditReader
     {
         $this->features->assertAllowed(AuthFeature::Audit, FeatureOperation::Read);
         /** @var AuthAudit $record */
-        $record = $this->boundary->query(AuthAudit::query(), 'auth.audits')->whereKey($audit->getKey())->firstOrFail();
+        $record = AuthAudit::query()->whereKey($audit->getKey())->firstOrFail();
         $this->authorization->authorize($actor, 'nvl.auth.audits.view', $record);
 
         return $record;

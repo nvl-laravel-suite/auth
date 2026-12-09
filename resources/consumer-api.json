@@ -195,15 +195,6 @@
             "properties": [],
             "constants": []
         },
-        "Nvl\\Auth\\Contracts\\OwnerBoundApiTokenManager": {
-            "kind": "interface",
-            "file": "src/Contracts/OwnerBoundApiTokenManager.php",
-            "methods": [
-                "ownerForToken"
-            ],
-            "properties": [],
-            "constants": []
-        },
         "Nvl\\Auth\\Contracts\\PasskeyCeremony": {
             "kind": "interface",
             "file": "src/Contracts/PasskeyCeremony.php",
@@ -417,6 +408,7 @@
             "file": "database/factories/OwnerMembershipFactory.php",
             "methods": [
                 "definition",
+                "forOwner",
                 "modelName"
             ],
             "properties": [],
@@ -871,28 +863,6 @@
                 "Suspended"
             ]
         },
-        "Nvl\\Auth\\Enums\\OwnerAuthenticationPurpose": {
-            "kind": "enum",
-            "file": "src/Enums/OwnerAuthenticationPurpose.php",
-            "methods": [
-                "cases",
-                "from",
-                "tryFrom"
-            ],
-            "properties": [
-                "name",
-                "value"
-            ],
-            "constants": [
-                "Invitation",
-                "Login",
-                "MagicLink",
-                "PasskeyLogin",
-                "SecurityCode",
-                "SocialLink",
-                "SocialLogin"
-            ]
-        },
         "Nvl\\Auth\\Enums\\PrincipalAttribute": {
             "kind": "enum",
             "file": "src/Enums/PrincipalAttribute.php",
@@ -1079,7 +1049,6 @@
             "file": "src/Events/AuthDeliveryRequested.php",
             "methods": [
                 "__construct",
-                "ownershipJobEnvelope",
                 "schemaVersion"
             ],
             "properties": [
@@ -1275,15 +1244,8 @@
             "file": "src/Models/AuthAudit.php",
             "methods": [
                 "client",
-                "delete",
-                "fresh",
                 "getConnectionName",
-                "identifier",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "identifier"
             ],
             "properties": [
                 "action",
@@ -1295,8 +1257,6 @@
                 "ip_address",
                 "metadata",
                 "outcome",
-                "owner_reference",
-                "owner_scope_key",
                 "request_id",
                 "subject_id",
                 "subject_type",
@@ -1397,16 +1357,9 @@
             "kind": "class",
             "file": "src/Models/Challenge.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "identifier",
-                "isUsable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "isUsable"
             ],
             "properties": [
                 "active_key",
@@ -1416,8 +1369,6 @@
                 "expires_at",
                 "id",
                 "max_attempts",
-                "owner_reference",
-                "owner_scope_key",
                 "payload",
                 "purpose",
                 "recipient_hash",
@@ -1452,7 +1403,6 @@
                 "expires_at",
                 "guard_name",
                 "id",
-                "owner_reference",
                 "reason",
                 "started_at",
                 "stop_reason",
@@ -1468,16 +1418,9 @@
             "kind": "class",
             "file": "src/Models/Invitation.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "identifier",
-                "isUsable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "isUsable"
             ],
             "properties": [
                 "accepted_at",
@@ -1498,8 +1441,6 @@
                 "inviter_type",
                 "last_sent_at",
                 "metadata",
-                "owner_reference",
-                "owner_scope_key",
                 "permissions",
                 "purpose",
                 "recipient",
@@ -1526,6 +1467,8 @@
                 "created_at",
                 "id",
                 "is_owner",
+                "owner_id",
+                "owner_type",
                 "revision",
                 "status",
                 "subject_id",
@@ -1538,23 +1481,17 @@
             "kind": "class",
             "file": "src/Models/OwnerMembership.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
                 "identifier",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "owner"
             ],
             "properties": [
                 "created_at",
                 "id",
                 "is_owner",
-                "owner_reference",
-                "owner_scope_key",
+                "owner_id",
+                "owner_type",
                 "revision",
                 "status",
                 "subject_id",
@@ -1624,8 +1561,7 @@
             "file": "src/Models/Permission.php",
             "methods": [
                 "getConnectionName",
-                "getTable",
-                "users"
+                "getTable"
             ],
             "properties": [
                 "description",
@@ -1647,22 +1583,13 @@
             "kind": "class",
             "file": "src/Models/PersonalAccessToken.php",
             "methods": [
-                "delete",
-                "fresh",
                 "getConnectionName",
-                "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "refresh",
-                "refreshForUpdate",
-                "save"
+                "getTable"
             ],
             "properties": [
                 "abilities",
                 "id",
                 "name",
-                "owner_reference",
-                "owner_scope_key",
                 "token",
                 "tokenable_id",
                 "tokenable_type"
@@ -1726,17 +1653,9 @@
             "file": "src/Models/Role.php",
             "methods": [
                 "children",
-                "delete",
-                "fresh",
                 "getConnectionName",
                 "getTable",
-                "newQueryForRestoration",
-                "ownershipDefinition",
-                "parent",
-                "refresh",
-                "refreshForUpdate",
-                "save",
-                "users"
+                "parent"
             ],
             "properties": [
                 "description",
@@ -1746,8 +1665,6 @@
                 "is_system",
                 "metadata",
                 "name",
-                "owner_reference",
-                "owner_scope_key",
                 "parent_id",
                 "permissions_count",
                 "priority",
@@ -1865,16 +1782,6 @@
             "constants": [
                 "TABLE"
             ]
-        },
-        "Nvl\\Auth\\Ownership\\AuthOwnerAccess": {
-            "kind": "class",
-            "file": "src/Ownership/AuthOwnerAccess.php",
-            "methods": [
-                "__construct",
-                "assertCanEnter"
-            ],
-            "properties": [],
-            "constants": []
         },
         "Nvl\\Auth\\Results\\GeneratedRecoveryCodes": {
             "kind": "class",
@@ -2086,26 +1993,17 @@
             "file": "src/Services/AuthMemberships.php",
             "methods": [
                 "__construct",
+                "activeForSubject",
                 "assertPrincipalCanBeDisabled",
                 "enroll",
                 "find",
+                "list",
                 "lock",
-                "own",
                 "paginate",
                 "provision",
                 "revoke",
                 "setStatus",
                 "transfer"
-            ],
-            "properties": [],
-            "constants": []
-        },
-        "Nvl\\Auth\\Services\\AuthOwnerAdmission": {
-            "kind": "class",
-            "file": "src/Services/AuthOwnerAdmission.php",
-            "methods": [
-                "__construct",
-                "assertAllowed"
             ],
             "properties": [],
             "constants": []
@@ -2390,17 +2288,6 @@
             "properties": [],
             "constants": []
         },
-        "Nvl\\Auth\\Services\\OwnerAuthenticationIntents": {
-            "kind": "class",
-            "file": "src/Services/OwnerAuthenticationIntents.php",
-            "methods": [
-                "__construct",
-                "consume",
-                "issue"
-            ],
-            "properties": [],
-            "constants": []
-        },
         "Nvl\\Auth\\Services\\PrincipalEmailIdentity": {
             "kind": "class",
             "file": "src/Services/PrincipalEmailIdentity.php",
@@ -2472,12 +2359,10 @@
             "file": "src/ValueObjects/AuthEventContext.php",
             "methods": [
                 "__construct",
-                "capture",
                 "centralIdentity"
             ],
             "properties": [
-                "mode",
-                "owner"
+                "scope"
             ],
             "constants": []
         },
@@ -2530,13 +2415,7 @@
                 "flowNonce",
                 "guardName",
                 "ipAddress",
-                "ownerIntentNonce",
-                "ownerIntentSubjectBound",
-                "ownerProvider",
-                "ownerPurpose",
-                "ownerSessionBinding",
                 "requestId",
-                "requestedOwner",
                 "sessionBinding",
                 "tokenNamespace",
                 "userAgent"

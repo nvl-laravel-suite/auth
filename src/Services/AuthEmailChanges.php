@@ -41,7 +41,7 @@ use Nvl\Support\Events\DomainEventDispatcher;
  */
 final readonly class AuthEmailChanges
 {
-    public function __construct(private FeatureGate $features, private CanonicalActorResolver $canonical, private PrincipalSecurity $security, private RecentAuthenticationProofs $recent, private SecretHasher $hasher, private PrincipalAttributeMapper $attributes, private AuthPipeline $pipeline, private AuthAuditRecorder $audits, private DomainEventDispatcher $events, private AuthDeliveryContext $delivery, private AuthConfiguration $configuration) {}
+    public function __construct(private FeatureGate $features, private CanonicalActorResolver $canonical, private PrincipalSecurity $security, private RecentAuthenticationProofs $recent, private SecretHasher $hasher, private PrincipalAttributeMapper $attributes, private AuthPipeline $pipeline, private AuthAuditRecorder $audits, private DomainEventDispatcher $events, private AuthConfiguration $configuration) {}
 
     public function request(Authenticatable $subject, string $newEmail, #[\SensitiveParameter] string $recentProof, AuthenticationRequestContext $context): PendingEmailChange
     {
@@ -144,7 +144,7 @@ final readonly class AuthEmailChanges
     /** @param array<string, mixed> $payload */
     private function notify(string $email, AuthMessageType $type, #[\SensitiveParameter] array $payload, CarbonImmutable $expiry, User $user): void
     {
-        $this->events->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: AuthFeature::EmailVerification, type: $type, recipient: $email, payload: $payload, expiresAt: $expiry, subject: SubjectReference::fromAuthenticatable($user)), $this->delivery->capture(true)), $user->getConnection());
+        $this->events->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: AuthFeature::EmailVerification, type: $type, recipient: $email, payload: $payload, expiresAt: $expiry, subject: SubjectReference::fromAuthenticatable($user))), $user->getConnection());
     }
 
     private function invalid(): AuthException

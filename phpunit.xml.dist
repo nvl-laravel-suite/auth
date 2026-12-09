@@ -20,7 +20,6 @@
         </testsuite>
         <testsuite name="native">
             <directory suffix="Test.php">tests/Core</directory>
-            <directory suffix="Test.php">tests/Ownership</directory>
             <directory suffix="Test.php">tests/Committed</directory>
             <directory suffix="Test.php">tests/Adoption</directory>
         </testsuite>

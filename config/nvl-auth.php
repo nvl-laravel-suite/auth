@@ -59,16 +59,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Integration ownership
-    |--------------------------------------------------------------------------
-    */
-    'ownership' => [
-        'scoped' => false,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Feature ownership
+    | Feature flags and settings
     |--------------------------------------------------------------------------
     |
     | Disabled features reject new operations; explicit cleanup remains available.
@@ -91,7 +82,7 @@ return [
                 'eligibility' => null,
                 'assurance' => null,
             ],
-            'settings' => ['owner_intent_ttl_minutes' => 10],
+            'settings' => [],
         ],
         'principal_management' => [
             'enabled' => env('NVL_AUTH_PRINCIPAL_MANAGEMENT_ENABLED', true),

@@ -30,15 +30,14 @@ use Nvl\Support\Events\DomainEventDispatcher;
  */
 final readonly class AuthEmailVerification
 {
-    public function __construct(private FeatureGate $features, private AuthDeliveryContext $deliveryContext, private AuthConfiguration $configuration, private AuthAuditRecorder $audits, private DomainEventDispatcher $domainEvents, private ConnectionCommitCallbacks $eventCommits, private PrincipalSecurity $security, private CanonicalActorResolver $canonical, private AuthIdentityChallenges $records, private SecretHasher $hasher) {}
+    public function __construct(private FeatureGate $features, private AuthConfiguration $configuration, private AuthAuditRecorder $audits, private DomainEventDispatcher $domainEvents, private ConnectionCommitCallbacks $eventCommits, private PrincipalSecurity $security, private CanonicalActorResolver $canonical, private AuthIdentityChallenges $records, private SecretHasher $hasher) {}
 
     /** Issue verification through typed delivery after the owning outer commit. */
     public function request(Authenticatable&MustVerifyEmail $subject, ?string $locale = null): void
     {
         $this->features->assertAllowed(AuthFeature::EmailVerification, FeatureOperation::Issue);
         $subject = $this->principal($subject);
-        $delivery = $this->deliveryContext->capture(true);
-        $subject->getConnection()->transaction(function () use ($subject, $locale, $delivery): void {
+        $subject->getConnection()->transaction(function () use ($subject, $locale): void {
             $revision = $this->security->lock($subject)->revision;
             $this->security->lockChallenges($subject);
             $subject = $this->principal($this->canonical->resolve($subject, true));
@@ -50,7 +49,7 @@ final readonly class AuthEmailVerification
             $expiresAt = CarbonImmutable::now('UTC')->addMinutes($this->configuration->integerBetween('features.email_verification.settings.ttl_minutes', 60, 1, 10080));
             $challenge = $this->records->create(['type' => 'native_email_verification', 'purpose' => 'initial_email_verification', 'subject_type' => $reference->type, 'subject_id' => $reference->identifier, 'secret_hash' => $this->hasher->hash('native-email-verification', $secret), 'payload' => ['email' => $subject->getEmailForVerification(), 'key' => PrincipalEmailIdentity::key($subject->getEmailForVerification()), 'revision' => $revision], 'expires_at' => $expiresAt, 'max_attempts' => 5, 'attempts' => 0]);
             $token = $challenge->id.'.'.$secret;
-            $this->domainEvents->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: AuthFeature::EmailVerification, type: AuthMessageType::EmailVerification, recipient: trim($subject->getEmailForVerification()), payload: ['subject_type' => $reference->type, 'subject_id' => $reference->identifier, 'token' => $token], expiresAt: $expiresAt, locale: $locale), $delivery), $subject->getConnection());
+            $this->domainEvents->dispatch(new AuthDeliveryRequested(new AuthDeliveryRequest(messageId: (string) Str::uuid(), feature: AuthFeature::EmailVerification, type: AuthMessageType::EmailVerification, recipient: trim($subject->getEmailForVerification()), payload: ['subject_type' => $reference->type, 'subject_id' => $reference->identifier, 'token' => $token], expiresAt: $expiresAt, locale: $locale)), $subject->getConnection());
             $this->audits->record('email_verification.requested', subject: $reference, actor: $subject);
         });
     }

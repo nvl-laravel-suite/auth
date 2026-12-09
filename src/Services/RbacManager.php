@@ -12,9 +12,7 @@ use Nvl\Auth\Enums\AuthFeature;
 use Nvl\Auth\Enums\FeatureOperation;
 use Nvl\Auth\Events\RbacAssignmentChanged;
 use Nvl\Auth\Exceptions\AuthException;
-use Nvl\Auth\ValueObjects\AuthEventContext;
 use Nvl\Support\Events\DomainEventDispatcher;
-use Nvl\Support\Ownership\Contracts\OwnershipContext;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -32,7 +30,6 @@ final readonly class RbacManager
         private AuthModelRegistry $models,
         private RbacPrincipalAccess $principals,
         private Container $rbacContainer,
-        private OwnershipContext $ownership,
         private DomainEventDispatcher $domainEvents,
     ) {}
 
@@ -75,7 +72,6 @@ final readonly class RbacManager
                 'assigned',
                 $roles,
                 $permissions,
-                context: AuthEventContext::capture($this->ownership),
             ), DB::connection($this->principals->connectionName($subject)));
         });
     }
@@ -98,7 +94,6 @@ final readonly class RbacManager
                 $roles,
                 [],
                 $metadata,
-                AuthEventContext::capture($this->ownership),
             ), DB::connection($this->principals->connectionName($subject)));
         });
     }
@@ -121,7 +116,6 @@ final readonly class RbacManager
                 [],
                 $permissions,
                 $metadata,
-                AuthEventContext::capture($this->ownership),
             ), DB::connection($this->principals->connectionName($subject)));
         });
     }

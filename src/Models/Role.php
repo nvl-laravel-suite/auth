@@ -4,22 +4,14 @@ declare(strict_types=1);
 
 namespace Nvl\Auth\Models;
 
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\Pivot;
 use Nvl\Auth\Database\Factories\RoleFactory;
 use Nvl\Auth\Definitions\Tables\AuthTables;
-use Nvl\Auth\Services\AuthOwnershipState;
-use Nvl\Auth\Services\OwnerRbacRelations;
-use Nvl\Auth\Traits\HasAuthOwnership;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 /**
@@ -38,15 +30,10 @@ use Spatie\Permission\Models\Role as SpatieRole;
  * @property-read int|null $permissions_count
  *
  * @api
- *
- * @property string|null $owner_scope_key
- * @property string|null $owner_reference
  */
 #[UseFactory(RoleFactory::class)]
-class Role extends SpatieRole implements Ownable
+class Role extends SpatieRole
 {
-    use HasAuthOwnership;
-
     /** @use HasFactory<RoleFactory> */
     use HasFactory;
 
@@ -95,16 +82,6 @@ class Role extends SpatieRole implements Ownable
         $relation = $this->hasMany(static::class, 'parent_id');
 
         return $relation->orderByDesc('priority')->orderBy('name');
-    }
-
-    /** @return BelongsToMany<covariant Model, $this, covariant Pivot> */
-    public function users(): BelongsToMany
-    {
-        if (Container::getInstance()->make(AuthOwnershipState::class)->native()) {
-            return Container::getInstance()->make(OwnerRbacRelations::class)->users($this, 'role');
-        }
-
-        return parent::users();
     }
 
     /**

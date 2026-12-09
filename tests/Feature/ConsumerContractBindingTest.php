@@ -48,7 +48,6 @@ use Nvl\Auth\Services\AuthMemberships;
 use Nvl\Auth\Services\AuthPasswords;
 use Nvl\Auth\Services\AuthUserReader;
 use Nvl\Auth\Services\AuthUsers;
-use Nvl\Ownership\Contracts\OwnerAccess;
 
 it('resolves native complete operations without binding copied operation interfaces', function (): void {
     foreach ([
@@ -148,25 +147,6 @@ it('drops scoped audit metadata across scopes and never extracts ambient request
         $other->flush();
     }
 });
-
-it('preserves explicit native owner access hosts through Auth provider registration', function (bool $hostFirst): void {
-    $consumer = authContractConsumer($this->app);
-    $host = Mockery::mock(OwnerAccess::class);
-    try {
-        if ($hostFirst) {
-            $consumer->instance(OwnerAccess::class, $host);
-        }
-        (new AuthServiceProvider($consumer))->register();
-        if (! $hostFirst) {
-            $consumer->instance(OwnerAccess::class, $host);
-        }
-        (new AuthServiceProvider($consumer))->register();
-        expect($consumer->make(OwnerAccess::class))->toBe($host);
-    } finally {
-        Container::setInstance($this->app);
-        $consumer->flush();
-    }
-})->with([false, true]);
 
 /** Build a real passive host container without using any package workflow. */
 function authContractConsumer(Application $origin): Application

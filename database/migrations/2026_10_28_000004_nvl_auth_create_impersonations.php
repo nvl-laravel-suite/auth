@@ -36,7 +36,6 @@ return new class extends Migration implements AuthSchemaMigration
             $table->unsignedBigInteger('actor_revision');
             $table->unsignedBigInteger('target_revision');
             $table->text('reason');
-            $table->text('owner_reference')->nullable();
             $table->char('active_session_key', 64)->nullable()->unique('nvl_auth_impersonation_active_unique');
             $table->timestampTz('started_at');
             $table->timestampTz('expires_at')->index('nvl_auth_impersonation_expiry_index');

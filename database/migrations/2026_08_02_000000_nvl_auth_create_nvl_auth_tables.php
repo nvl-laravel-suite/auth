@@ -220,6 +220,34 @@ return new class extends Migration implements AuthSchemaMigration
                 $table->index(['actor_type', 'actor_id', 'created_at'], 'nvl_auth_audits_actor_index');
             });
         }
+
+        if ($this->featureEnabled('memberships') && ! $schema->hasTable(AuthTables::AuthMemberships)) {
+            $schema->create(AuthTables::AuthMemberships, function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->string('owner_type', 160);
+                $table->string('owner_id', 191);
+                $table->string('subject_type', 160);
+                $table->string('subject_id', 191);
+                $table->string('status', 32)->default('active');
+                $table->boolean('is_owner')->default(false);
+                $table->unsignedBigInteger('revision')->default(1);
+                $table->timestampsTz();
+
+                $table->unique(['owner_type', 'owner_id', 'subject_type', 'subject_id'], 'nvl_auth_memberships_owner_subject_unique');
+                $table->index(['subject_type', 'subject_id', 'status'], 'nvl_auth_memberships_subject_status_index');
+            });
+        }
+
+        if ($this->featureEnabled('memberships') && ! $schema->hasTable(AuthTables::AuthMembershipLocks)) {
+            $schema->create(AuthTables::AuthMembershipLocks, function (Blueprint $table): void {
+                $table->uuid('id')->primary();
+                $table->string('owner_type', 160);
+                $table->string('owner_id', 191);
+                $table->timestampsTz();
+
+                $table->unique(['owner_type', 'owner_id'], 'nvl_auth_membership_locks_owner_unique');
+            });
+        }
     }
 
     /**
@@ -230,6 +258,8 @@ return new class extends Migration implements AuthSchemaMigration
         $schema = Schema::connection($this->connectionName());
 
         foreach ([
+            AuthTables::AuthMembershipLocks,
+            AuthTables::AuthMemberships,
             AuthTables::get(AuthTables::Audits),
             AuthTables::get(AuthTables::SocialIdentities),
             AuthTables::get(AuthTables::RecoveryCodes),

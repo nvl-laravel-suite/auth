@@ -23,7 +23,7 @@ final readonly class ApiTokenPolicy
     /**
      * Create the API-token policy.
      */
-    public function __construct(private ApiTokenAbilityProvider $abilities, private AuthOwnerAdmission $owners, private AuthOwnershipState $state, private CanonicalActorResolver $actors, private AuthenticationEligibility $eligibility) {}
+    public function __construct(private ApiTokenAbilityProvider $abilities, private CanonicalActorResolver $actors, private AuthenticationEligibility $eligibility) {}
 
     /**
      * Require every requested ability to be allowlisted for the subject.
@@ -47,16 +47,13 @@ final readonly class ApiTokenPolicy
         return $subject;
     }
 
-    /** Require a fresh persisted principal in the active owner or explicit central boundary. */
+    /** Require a fresh persisted principal. */
     public function authorizeSubject(Authenticatable $subject): Authenticatable
     {
         try {
             $subject = $this->actors->resolve($subject);
         } catch (AuthorizationException $exception) {
             throw new AuthException('subject_unavailable', 'The authenticated subject is unavailable.', 404, previous: $exception);
-        }
-        if ($this->state->configured()) {
-            $this->owners->assertAllowed($subject);
         }
 
         return $subject;

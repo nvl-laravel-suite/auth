@@ -25,7 +25,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Auth\Contracts\AuthenticationEligibility`
 - `Nvl\Auth\Contracts\ImpersonationAccess`
 - `Nvl\Auth\Contracts\InvitationSubjectResolver`
-- `Nvl\Auth\Contracts\OwnerBoundApiTokenManager`
 - `Nvl\Auth\Contracts\PasskeyCeremony`
 - `Nvl\Auth\Contracts\PasswordUpdater`
 - `Nvl\Auth\Contracts\PermissionCatalogProvider`
@@ -64,7 +63,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Auth\Enums\FeatureOperation`
 - `Nvl\Auth\Enums\InvitationDeliveryStatus`
 - `Nvl\Auth\Enums\MembershipStatus`
-- `Nvl\Auth\Enums\OwnerAuthenticationPurpose`
 - `Nvl\Auth\Enums\PrincipalAttribute`
 - `Nvl\Auth\Enums\PrincipalMutation`
 - `Nvl\Auth\Enums\RecentAuthenticationPurpose`
@@ -105,7 +103,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Auth\Models\SocialIdentity`
 - `Nvl\Auth\Models\TotpCredential`
 - `Nvl\Auth\Models\User`
-- `Nvl\Auth\Ownership\AuthOwnerAccess`
 - `Nvl\Auth\Results\GeneratedRecoveryCodes`
 - `Nvl\Auth\Results\IssuedApiToken`
 - `Nvl\Auth\Results\TotpEnrollment`
@@ -122,7 +119,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Auth\Services\AuthInvitations`
 - `Nvl\Auth\Services\AuthMaintenance`
 - `Nvl\Auth\Services\AuthMemberships`
-- `Nvl\Auth\Services\AuthOwnerAdmission`
 - `Nvl\Auth\Services\AuthPasskeys`
 - `Nvl\Auth\Services\AuthPasswords`
 - `Nvl\Auth\Services\AuthPermissions`
@@ -142,7 +138,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Auth\Services\AuthenticationSessions`
 - `Nvl\Auth\Services\EnrolledFactorAssurancePolicy`
 - `Nvl\Auth\Services\FeatureGate`
-- `Nvl\Auth\Services\OwnerAuthenticationIntents`
 - `Nvl\Auth\Services\PrincipalEmailIdentity`
 - `Nvl\Auth\Services\PrincipalEmailIdentityAdoption`
 - `Nvl\Auth\Services\SocialProviderRegistry`
@@ -325,7 +320,7 @@ public abstract function assertEligible(Illuminate\Contracts\Auth\Authenticatabl
 
 ```text
 interface Nvl\Auth\Contracts\ImpersonationAccess
-public abstract function assertAllowed(Illuminate\Contracts\Auth\Authenticatable $actor, Illuminate\Contracts\Auth\Authenticatable $target, ?Nvl\Support\Ownership\ValueObjects\OwnerReference $owner): void
+public abstract function assertAllowed(Illuminate\Contracts\Auth\Authenticatable $actor, Illuminate\Contracts\Auth\Authenticatable $target): void
 ```
 
 ## Nvl\Auth\Contracts\InvitationSubjectResolver
@@ -334,13 +329,6 @@ public abstract function assertAllowed(Illuminate\Contracts\Auth\Authenticatable
 interface Nvl\Auth\Contracts\InvitationSubjectResolver
 public abstract function resolve(Nvl\Auth\Models\Invitation $invitation, #[SensitiveParameter()] array $input): Illuminate\Contracts\Auth\Authenticatable
 @param array<string, mixed> $input
-```
-
-## Nvl\Auth\Contracts\OwnerBoundApiTokenManager
-
-```text
-interface Nvl\Auth\Contracts\OwnerBoundApiTokenManager
-public abstract function ownerForToken(Illuminate\Contracts\Auth\Authenticatable $subject, string $tokenId): ?Nvl\Support\Ownership\ValueObjects\OwnerReference
 ```
 
 ## Nvl\Auth\Contracts\PasskeyCeremony
@@ -582,6 +570,7 @@ resolved @extends Illuminate\Database\Eloquent\Factories\Factory<Nvl\Auth\Models
 public function definition(): array
 @return array<model-property<OwnerMembership>, mixed>
 resolved @return array<model-property<Nvl\Auth\Models\OwnerMembership>, mixed>
+public function forOwner(Illuminate\Database\Eloquent\Model $owner): static
 public function modelName(): string
 @return class-string<OwnerMembership>
 resolved @return class-string<Nvl\Auth\Models\OwnerMembership>
@@ -1018,24 +1007,6 @@ public static function from(string|int $value): static
 public static function tryFrom(string|int $value): ?static
 ```
 
-## Nvl\Auth\Enums\OwnerAuthenticationPurpose
-
-```text
-enum Nvl\Auth\Enums\OwnerAuthenticationPurpose implements BackedEnum, UnitEnum: string
-public const Nvl\Auth\Enums\OwnerAuthenticationPurpose Invitation=Nvl\Auth\Enums\OwnerAuthenticationPurpose::Invitation="invitation"
-public const Nvl\Auth\Enums\OwnerAuthenticationPurpose Login=Nvl\Auth\Enums\OwnerAuthenticationPurpose::Login="login"
-public const Nvl\Auth\Enums\OwnerAuthenticationPurpose MagicLink=Nvl\Auth\Enums\OwnerAuthenticationPurpose::MagicLink="magic_link"
-public const Nvl\Auth\Enums\OwnerAuthenticationPurpose PasskeyLogin=Nvl\Auth\Enums\OwnerAuthenticationPurpose::PasskeyLogin="passkey_login"
-public const Nvl\Auth\Enums\OwnerAuthenticationPurpose SecurityCode=Nvl\Auth\Enums\OwnerAuthenticationPurpose::SecurityCode="security_code"
-public const Nvl\Auth\Enums\OwnerAuthenticationPurpose SocialLink=Nvl\Auth\Enums\OwnerAuthenticationPurpose::SocialLink="social_link"
-public const Nvl\Auth\Enums\OwnerAuthenticationPurpose SocialLogin=Nvl\Auth\Enums\OwnerAuthenticationPurpose::SocialLogin="social_login"
-public readonly string $name
-public static function cases(): array
-public readonly string $value
-public static function from(string|int $value): static
-public static function tryFrom(string|int $value): ?static
-```
-
 ## Nvl\Auth\Enums\PrincipalAttribute
 
 ```text
@@ -1186,9 +1157,8 @@ public readonly int $schemaVersion
 ## Nvl\Auth\Events\AuthDeliveryRequested
 
 ```text
-final readonly class Nvl\Auth\Events\AuthDeliveryRequested implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
-public function __construct(Nvl\Auth\ValueObjects\AuthDeliveryRequest $request, Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope $ownership, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
+final readonly class Nvl\Auth\Events\AuthDeliveryRequested implements Nvl\Support\Contracts\DomainEvent
+public function __construct(Nvl\Auth\ValueObjects\AuthDeliveryRequest $request, int $schemaVersion=1): mixed
 public function schemaVersion(): int
 public readonly Nvl\Auth\ValueObjects\AuthDeliveryRequest $request
 public readonly int $schemaVersion
@@ -1367,27 +1337,13 @@ public readonly int $status
 
 ```text
 #[Illuminate\Database\Eloquent\Attributes\UseFactory(\Nvl\Auth\Database\Factories\AuthAuditFactory::class)]
-final class Nvl\Auth\Models\AuthAudit extends Nvl\Auth\Models\AuthModel implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Auth\Models\AuthAudit extends Nvl\Auth\Models\AuthModel
 public const mixed TABLE=\Nvl\Auth\Definitions\Tables\AuthTables::Audits
 public function client(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<AuthClient, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Auth\Models\AuthClient, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function identifier(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Auth\Models\AuthAudit>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property string $action
 @property (string | null) $actor_id
 @property (string | null) $actor_type
@@ -1398,8 +1354,6 @@ resolved @property (Carbon\CarbonImmutable | null) $created_at
 @property (string | null) $ip_address
 @property (array<string, mixed> | null) $metadata
 @property string $outcome
-@property (string | null) $owner_reference
-@property (string | null) $owner_scope_key
 @property (string | null) $request_id
 @property (string | null) $subject_id
 @property (string | null) $subject_type
@@ -1506,25 +1460,11 @@ resolved @property (Carbon\CarbonImmutable | null) $updated_at
 
 ```text
 #[Illuminate\Database\Eloquent\Attributes\UseFactory(\Nvl\Auth\Database\Factories\ChallengeFactory::class)]
-final class Nvl\Auth\Models\Challenge extends Nvl\Auth\Models\AuthModel implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Auth\Models\Challenge extends Nvl\Auth\Models\AuthModel
 public const mixed TABLE=\Nvl\Auth\Definitions\Tables\AuthTables::Challenges
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function identifier(): string
 public function isUsable(): bool
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Auth\Models\Challenge>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property (string | null) $active_key
 @property int $attempts
 @property (CarbonImmutable | null) $consumed_at
@@ -1535,8 +1475,6 @@ resolved @property (Carbon\CarbonImmutable | null) $created_at
 resolved @property Carbon\CarbonImmutable $expires_at
 @property string $id
 @property int $max_attempts
-@property (string | null) $owner_reference
-@property (string | null) $owner_scope_key
 @property (array<string, mixed> | null) $payload
 @property string $purpose
 @property (string | null) $recipient_hash
@@ -1571,7 +1509,6 @@ resolved @property (Carbon\CarbonImmutable | null) $created_at
 resolved @property Carbon\CarbonImmutable $expires_at
 @property string $guard_name
 @property string $id
-@property (array<string, mixed> | null) $owner_reference
 @property string $reason
 @property CarbonImmutable $started_at
 resolved @property Carbon\CarbonImmutable $started_at
@@ -1587,25 +1524,11 @@ resolved @property (Carbon\CarbonImmutable | null) $updated_at
 
 ```text
 #[Illuminate\Database\Eloquent\Attributes\UseFactory(\Nvl\Auth\Database\Factories\InvitationFactory::class)]
-final class Nvl\Auth\Models\Invitation extends Nvl\Auth\Models\AuthModel implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Auth\Models\Invitation extends Nvl\Auth\Models\AuthModel
 public const mixed TABLE=\Nvl\Auth\Definitions\Tables\AuthTables::Invitations
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function identifier(): string
 public function isUsable(): bool
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Auth\Models\Invitation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property (CarbonImmutable | null) $accepted_at
 resolved @property (Carbon\CarbonImmutable | null) $accepted_at
 @property (string | null) $accepted_by_id
@@ -1632,8 +1555,6 @@ resolved @property Carbon\CarbonImmutable $expires_at
 @property (CarbonImmutable | null) $last_sent_at
 resolved @property (Carbon\CarbonImmutable | null) $last_sent_at
 @property (array<string, mixed> | null) $metadata
-@property (string | null) $owner_reference
-@property (string | null) $owner_scope_key
 @property (list<string> | null) $permissions
 @property string $purpose
 @property string $recipient
@@ -1658,6 +1579,8 @@ public function identifier(): string
 resolved @property (Carbon\CarbonImmutable | null) $created_at
 @property string $id
 @property bool $is_owner
+@property string $owner_id
+@property string $owner_type
 @property int $revision
 @property MembershipStatus $status
 resolved @property Nvl\Auth\Enums\MembershipStatus $status
@@ -1670,30 +1593,19 @@ resolved @property (Carbon\CarbonImmutable | null) $updated_at
 ## Nvl\Auth\Models\OwnerMembership
 
 ```text
-class Nvl\Auth\Models\OwnerMembership extends Nvl\Auth\Models\Membership implements Nvl\Support\Ownership\Contracts\Ownable
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
+class Nvl\Auth\Models\OwnerMembership extends Nvl\Auth\Models\Membership
 public function getConnectionName(): ?string
 public function getTable(): string
 public function identifier(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Auth\Models\OwnerMembership>
-public final static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
+public function owner(): Illuminate\Database\Eloquent\Relations\MorphTo
+@return MorphTo<Model, $this>
+resolved @return Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, $this>
 @property (CarbonImmutable | null) $created_at
 resolved @property (Carbon\CarbonImmutable | null) $created_at
 @property string $id
 @property bool $is_owner
-@property (string | null) $owner_reference
-@property (string | null) $owner_scope_key
+@property string $owner_id
+@property string $owner_type
 @property int $revision
 @property MembershipStatus $status
 resolved @property Nvl\Auth\Enums\MembershipStatus $status
@@ -1769,9 +1681,6 @@ class Nvl\Auth\Models\Permission extends Spatie\Permission\Models\Permission
 public const mixed TABLE=\Nvl\Auth\Definitions\Tables\AuthTables::Permissions
 public function getConnectionName(): ?string
 public function getTable(): string
-public function users(): Illuminate\Database\Eloquent\Relations\BelongsToMany
-@return BelongsToMany<covariant Model, $this, covariant Pivot>
-resolved @return Illuminate\Database\Eloquent\Relations\BelongsToMany<covariant Illuminate\Database\Eloquent\Model, $this, covariant Illuminate\Database\Eloquent\Relations\Pivot>
 @property (string | null) $description
 @property (string | null) $display_name
 @property (string | null) $group
@@ -1788,29 +1697,13 @@ resolved @return Illuminate\Database\Eloquent\Relations\BelongsToMany<covariant 
 
 ```text
 #[Illuminate\Database\Eloquent\Attributes\UseFactory(\Nvl\Auth\Database\Factories\PersonalAccessTokenFactory::class)]
-class Nvl\Auth\Models\PersonalAccessToken extends Laravel\Sanctum\PersonalAccessToken implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Auth\Models\PersonalAccessToken extends Laravel\Sanctum\PersonalAccessToken
 public const mixed TABLE=\Nvl\Auth\Definitions\Tables\AuthTables::PersonalAccessTokens
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Auth\Models\PersonalAccessToken>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property (list<string> | null) $abilities
 @property string $id
 @property string $name
-@property (string | null) $owner_reference
-@property (string | null) $owner_scope_key
 @property string $token
 @property string $tokenable_id
 @property string $tokenable_type
@@ -1872,33 +1765,16 @@ resolved @property (Carbon\CarbonImmutable | null) $updated_at
 
 ```text
 #[Illuminate\Database\Eloquent\Attributes\UseFactory(\Nvl\Auth\Database\Factories\RoleFactory::class)]
-class Nvl\Auth\Models\Role extends Spatie\Permission\Models\Role implements Nvl\Support\Ownership\Contracts\Ownable
+class Nvl\Auth\Models\Role extends Spatie\Permission\Models\Role
 public const mixed TABLE=\Nvl\Auth\Definitions\Tables\AuthTables::Roles
 public function children(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<static, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Auth\Models\Role, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Auth\Models\Role>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
 public function parent(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<static, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Auth\Models\Role, $this>
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
-public function users(): Illuminate\Database\Eloquent\Relations\BelongsToMany
-@return BelongsToMany<covariant Model, $this, covariant Pivot>
-resolved @return Illuminate\Database\Eloquent\Relations\BelongsToMany<covariant Illuminate\Database\Eloquent\Model, $this, covariant Illuminate\Database\Eloquent\Relations\Pivot>
 @property (string | null) $description
 @property (string | null) $display_name
 @property string $guard_name
@@ -1906,8 +1782,6 @@ resolved @return Illuminate\Database\Eloquent\Relations\BelongsToMany<covariant 
 @property bool $is_system
 @property (array<string, mixed> | null) $metadata
 @property string $name
-@property (string | null) $owner_reference
-@property (string | null) $owner_scope_key
 @property (string | null) $parent_id
 @property-read (int | null) $permissions_count
 @property int $priority
@@ -2054,14 +1928,6 @@ resolved @property (Carbon\CarbonImmutable | null) $locked_until
 @property string $timezone
 ```
 
-## Nvl\Auth\Ownership\AuthOwnerAccess
-
-```text
-final readonly class Nvl\Auth\Ownership\AuthOwnerAccess implements Nvl\Ownership\Contracts\OwnerAccess
-public function __construct(Nvl\Ownership\Services\OwnerIdentityResolver $owners, Nvl\Auth\Services\AuthModelRegistry $models, Nvl\Auth\Contracts\MembershipPrincipalResolver $principals, Nvl\Support\Ownership\Contracts\OwnershipReadiness $readiness): mixed
-public function assertCanEnter(Illuminate\Contracts\Auth\Authenticatable $actor, Illuminate\Database\Eloquent\Model $owner): void
-```
-
 ## Nvl\Auth\Results\GeneratedRecoveryCodes
 
 ```text
@@ -2125,7 +1991,7 @@ resolved @return array{hasPassword: bool, passkeys: list<array{id: string, name:
 
 ```text
 final readonly class Nvl\Auth\Services\AuthAuditReader
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\ManagementAuthorizer $authorization, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\ManagementAuthorizer $authorization): mixed
 public function find(Illuminate\Contracts\Auth\Authenticatable $actor, Nvl\Auth\Models\AuthAudit $audit): Nvl\Auth\Models\AuthAudit
 public function paginate(Illuminate\Contracts\Auth\Authenticatable $actor, int $perPage=50): Illuminate\Contracts\Pagination\LengthAwarePaginator
 @return LengthAwarePaginator<int, AuthAudit>
@@ -2151,7 +2017,7 @@ public function revokeOthers(Illuminate\Contracts\Auth\Authenticatable $subject,
 
 ```text
 final readonly class Nvl\Auth\Services\AuthChallenges
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthDeliveryContext $deliveryContext, Nvl\Auth\Contracts\AuthSubjectResolver $subjects, Nvl\Auth\Services\AuthenticationSessions $sessions, Nvl\Auth\Services\AuthIdentityChallenges $records, Nvl\Auth\Services\OpaqueTokenFactory $tokens, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\PrincipalAttributeMapper $principalAttributes, Nvl\Auth\Contracts\AuthIdentifierResolver $identifiers, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\AuthCommittedAudit $committedAudits): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Contracts\AuthSubjectResolver $subjects, Nvl\Auth\Services\AuthenticationSessions $sessions, Nvl\Auth\Services\AuthIdentityChallenges $records, Nvl\Auth\Services\OpaqueTokenFactory $tokens, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\PrincipalAttributeMapper $principalAttributes, Nvl\Auth\Contracts\AuthIdentifierResolver $identifiers, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\AuthCommittedAudit $committedAudits): mixed
 public function consume(Nvl\Auth\Enums\AuthFeature $feature, Nvl\Auth\Enums\AuthMessageType $messageType, string $recipient, string $purpose, string $secret): Nvl\Auth\Models\Challenge
 public function consumeById(Nvl\Auth\Enums\AuthFeature $feature, Nvl\Auth\Enums\AuthMessageType $messageType, string $challengeId, string $purpose, string $secret): Nvl\Auth\Models\Challenge
 public function consumeMagicLink(array $data, string $purpose="login"): Nvl\Auth\Models\Challenge
@@ -2217,7 +2083,7 @@ public function update(Illuminate\Contracts\Auth\Authenticatable $actor, Nvl\Aut
 
 ```text
 final readonly class Nvl\Auth\Services\AuthEmailChanges
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\PrincipalAttributeMapper $attributes, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Support\Events\DomainEventDispatcher $events, Nvl\Auth\Services\AuthDeliveryContext $delivery, Nvl\Auth\Services\AuthConfiguration $configuration): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\PrincipalAttributeMapper $attributes, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Support\Events\DomainEventDispatcher $events, Nvl\Auth\Services\AuthConfiguration $configuration): mixed
 public function cancel(Illuminate\Contracts\Auth\Authenticatable $subject, string $changeId): void
 public function complete(Illuminate\Contracts\Auth\Authenticatable $subject, #[SensitiveParameter()] string $token, Nvl\Auth\ValueObjects\AuthenticationRequestContext $context): Nvl\Auth\Models\User
 public function request(Illuminate\Contracts\Auth\Authenticatable $subject, string $newEmail, #[SensitiveParameter()] string $recentProof, Nvl\Auth\ValueObjects\AuthenticationRequestContext $context): Nvl\Auth\Models\PendingEmailChange
@@ -2227,7 +2093,7 @@ public function request(Illuminate\Contracts\Auth\Authenticatable $subject, stri
 
 ```text
 final readonly class Nvl\Auth\Services\AuthEmailVerification
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthDeliveryContext $deliveryContext, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\AuthIdentityChallenges $records, Nvl\Auth\Services\SecretHasher $hasher): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\AuthIdentityChallenges $records, Nvl\Auth\Services\SecretHasher $hasher): mixed
 public function request(Illuminate\Contracts\Auth\Authenticatable&Illuminate\Contracts\Auth\MustVerifyEmail $subject, ?string $locale=null): void
 public function verify(Illuminate\Contracts\Auth\Authenticatable&Illuminate\Contracts\Auth\MustVerifyEmail $subject, #[SensitiveParameter()] string $token): bool
 ```
@@ -2253,7 +2119,7 @@ template Nvl\Auth\Services\AuthExecutionContext::TResult
 
 ```text
 final readonly class Nvl\Auth\Services\AuthImpersonation
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthenticationSessions $transitions, Nvl\Auth\Services\AuthBrowserSessions $sessions, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Contracts\AuthSubjectResolver $subjects, Nvl\Auth\Services\PrincipalEligibility $eligibility, Nvl\Auth\Contracts\ImpersonationAccess $access, Nvl\Support\Ownership\Contracts\OwnershipContext $ownership, Nvl\Auth\Services\AuthOwnerAdmission $owners, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Services\MutationAuthorizer $management, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Support\Events\DomainEventDispatcher $events): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthenticationSessions $transitions, Nvl\Auth\Services\AuthBrowserSessions $sessions, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Contracts\AuthSubjectResolver $subjects, Nvl\Auth\Services\PrincipalEligibility $eligibility, Nvl\Auth\Contracts\ImpersonationAccess $access, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Services\MutationAuthorizer $management, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Support\Events\DomainEventDispatcher $events): mixed
 public function admit(Illuminate\Contracts\Auth\Authenticatable $actor, string $impersonationId, Nvl\Auth\ValueObjects\AuthenticationRequestContext $context): array
 @return array{grant: Impersonation, actor: (Model & Authenticatable), target: (Model & Authenticatable)}
 resolved @return array{grant: Nvl\Auth\Models\Impersonation, actor: (Illuminate\Database\Eloquent\Model & Illuminate\Contracts\Auth\Authenticatable), target: (Illuminate\Database\Eloquent\Model & Illuminate\Contracts\Auth\Authenticatable)}
@@ -2267,7 +2133,7 @@ public function stop(Illuminate\Contracts\Auth\Authenticatable $actor, string $i
 
 ```text
 final readonly class Nvl\Auth\Services\AuthInvitations
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthDeliveryContext $deliveryContext, Nvl\Auth\Services\MutationAuthorizer $mutations, Nvl\Auth\Services\OwnerInvitations $owned, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\InvitationRecipientProof $recipientProof, Illuminate\Contracts\Container\Container $container, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Auth\Services\OwnerMembershipAssignments $assignments, Nvl\Auth\Services\ManagementAuthorizer $authorization, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\AuthCommittedAudit $committedAudits, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Support\Ownership\Contracts\OwnershipContext $ownerContext, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Services\OpaqueTokenFactory $tokens, Nvl\Auth\Services\AuthModelRegistry $models, Nvl\Auth\Services\PasswordValidationRules $passwordPolicy, Nvl\Auth\Services\InvitationPrincipalResolver $principalResolver, ?Nvl\Auth\Services\InvitationDeliveryMetadataPolicy $deliveryMetadata=null): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\MutationAuthorizer $mutations, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\InvitationRecipientProof $recipientProof, Illuminate\Contracts\Container\Container $container, Nvl\Auth\Services\ManagementAuthorizer $authorization, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\AuthCommittedAudit $committedAudits, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Services\OpaqueTokenFactory $tokens, Nvl\Auth\Services\AuthModelRegistry $models, Nvl\Auth\Services\PasswordValidationRules $passwordPolicy, Nvl\Auth\Services\InvitationPrincipalResolver $principalResolver, ?Nvl\Auth\Services\InvitationDeliveryMetadataPolicy $deliveryMetadata=null): mixed
 public function accept(string $token, Illuminate\Contracts\Auth\Authenticatable $subject): Nvl\Auth\Models\Invitation
 public function create(#[SensitiveParameter()] array $data, Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, ?Nvl\Auth\ValueObjects\InvitationIssuanceContext $context=null): array
 @param array<string, mixed> $data
@@ -2308,42 +2174,37 @@ public function prune(Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueOb
 
 ```text
 final readonly class Nvl\Auth\Services\AuthMemberships
-public function __construct(Nvl\Auth\Services\AuthModelRegistry $models, Nvl\Auth\Services\ManagementAuthorizer $management, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Support\Ownership\Contracts\OwnershipReadiness $readiness, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Support\Ownership\Contracts\OwnershipContext $context, Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\MutationAuthorizer $authorization, Nvl\Auth\Contracts\MembershipPrincipalResolver $principals, Nvl\Auth\Services\OwnerMembershipAssignments $assignments, Nvl\Auth\Services\AuthCommittedAudit $audits): mixed
+public function __construct(Nvl\Auth\Services\AuthModelRegistry $models, Nvl\Auth\Services\ManagementAuthorizer $management, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\MutationAuthorizer $authorization, Nvl\Auth\Contracts\MembershipPrincipalResolver $principals, Nvl\Auth\Services\OwnerMembershipAssignments $assignments, Nvl\Auth\Services\AuthCommittedAudit $audits): mixed
+public function activeForSubject(Illuminate\Contracts\Auth\Authenticatable $subject): Illuminate\Support\Collection
+@return Collection<int, OwnerMembership>
+resolved @return Illuminate\Support\Collection<int, Nvl\Auth\Models\OwnerMembership>
 public function assertPrincipalCanBeDisabled(Nvl\Auth\ValueObjects\SubjectReference $subject): void
-public function enroll(Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\ValueObjects\SubjectReference $subject, array $roles=[], array $permissions=[]): Nvl\Auth\Models\OwnerMembership
+public function enroll(Illuminate\Database\Eloquent\Model $owner, Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\ValueObjects\SubjectReference $subject, array $roles=[], array $permissions=[]): Nvl\Auth\Models\OwnerMembership
 @param list<string> $roles
 @param list<string> $permissions
-public function find(Illuminate\Contracts\Auth\Authenticatable $actor, Nvl\Auth\Models\Membership|string $membership): Nvl\Auth\Models\OwnerMembership
-public function lock(bool $prepare=false): void
-public function own(Illuminate\Contracts\Auth\Authenticatable $subject): Illuminate\Support\Collection
-@return Collection<int, array{owner: array{version: int, type: string, storage: string, keyType: string, key: string}, membership_id: string, status: MembershipStatus, revision: int}>
-resolved @return Illuminate\Support\Collection<int, array{owner: array{version: int, type: string, storage: string, keyType: string, key: string}, membership_id: string, status: Nvl\Auth\Enums\MembershipStatus, revision: int}>
-public function paginate(Illuminate\Contracts\Auth\Authenticatable $actor, ?string $search=null, ?int $perPage=null): Illuminate\Contracts\Pagination\LengthAwarePaginator
+public function find(Illuminate\Database\Eloquent\Model $owner, Illuminate\Contracts\Auth\Authenticatable $actor, Nvl\Auth\Models\Membership|string $membership): Nvl\Auth\Models\OwnerMembership
+public function list(Illuminate\Database\Eloquent\Model $owner, Illuminate\Contracts\Auth\Authenticatable $actor, ?Nvl\Auth\Enums\MembershipStatus $status=null): Illuminate\Support\Collection
+@return Collection<int, OwnerMembership>
+resolved @return Illuminate\Support\Collection<int, Nvl\Auth\Models\OwnerMembership>
+public function lock(Illuminate\Database\Eloquent\Model $owner, bool $prepare=false): void
+public function paginate(Illuminate\Database\Eloquent\Model $owner, Illuminate\Contracts\Auth\Authenticatable $actor, ?string $search=null, ?int $perPage=null): Illuminate\Contracts\Pagination\LengthAwarePaginator
 @return LengthAwarePaginator<int, OwnerMembership>
 resolved @return Illuminate\Contracts\Pagination\LengthAwarePaginator<int, Nvl\Auth\Models\OwnerMembership>
-public function provision(Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\ValueObjects\SubjectReference $subject): Nvl\Auth\Models\OwnerMembership
-public function revoke(Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\Models\Membership|string $membership, int $expectedRevision): Nvl\Auth\Models\OwnerMembership
-public function setStatus(Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\Models\Membership|string $membership, Nvl\Auth\Enums\MembershipStatus $status, int $expectedRevision): Nvl\Auth\Models\OwnerMembership
-public function transfer(Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\Models\Membership|string $membership, string $recipientId, int $expectedRevision): Nvl\Auth\Models\OwnerMembership
-```
-
-## Nvl\Auth\Services\AuthOwnerAdmission
-
-```text
-final readonly class Nvl\Auth\Services\AuthOwnerAdmission
-public function __construct(Illuminate\Container\Container $container, Nvl\Support\Ownership\Contracts\OwnershipContext $context, Nvl\Auth\Contracts\MembershipPrincipalResolver $principals, Nvl\Support\Ownership\Contracts\OwnershipReadiness $readiness, Nvl\Auth\Services\AuthOwnershipState $state): mixed
-public function assertAllowed(Illuminate\Contracts\Auth\Authenticatable $subject): void
+public function provision(Illuminate\Database\Eloquent\Model $owner, Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\ValueObjects\SubjectReference $subject): Nvl\Auth\Models\OwnerMembership
+public function revoke(Illuminate\Database\Eloquent\Model $owner, Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\Models\Membership|string $membership, int $expectedRevision): Nvl\Auth\Models\OwnerMembership
+public function setStatus(Illuminate\Database\Eloquent\Model $owner, Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\Models\Membership|string $membership, Nvl\Auth\Enums\MembershipStatus $status, int $expectedRevision): Nvl\Auth\Models\OwnerMembership
+public function transfer(Illuminate\Database\Eloquent\Model $owner, Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\Models\Membership|string $membership, string $recipientId, int $expectedRevision): Nvl\Auth\Models\OwnerMembership
 ```
 
 ## Nvl\Auth\Services\AuthPasskeys
 
 ```text
 final readonly class Nvl\Auth\Services\AuthPasskeys
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthConfiguration $configuration, Illuminate\Contracts\Container\Container $container, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\OwnerAuthenticationChallengeIntents $ownerIntents, Nvl\Auth\Services\PasskeyInputValidator $input, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Contracts\AuthSubjectResolver $subjects, Nvl\Auth\Services\AuthIdentityChallenges $records, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\UsableAccountAuthenticationPolicy $nativeRemoval, Nvl\Auth\Contracts\AccountAuthenticationPolicy $removalPolicy, Nvl\Support\Events\DomainEventDispatcher $securityEvents): mixed
-public function beginAuthentication(?Illuminate\Contracts\Auth\Authenticatable $subject=null, ?Nvl\Support\Ownership\ValueObjects\OwnerReference $owner=null, ?string $sessionBinding=null, ?Nvl\Auth\ValueObjects\AuthenticationRequestContext $context=null): Nvl\Auth\ValueObjects\PasskeyCeremonyOptions
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthConfiguration $configuration, Illuminate\Contracts\Container\Container $container, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\PasskeyInputValidator $input, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Contracts\AuthSubjectResolver $subjects, Nvl\Auth\Services\AuthIdentityChallenges $records, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\UsableAccountAuthenticationPolicy $nativeRemoval, Nvl\Auth\Contracts\AccountAuthenticationPolicy $removalPolicy, Nvl\Support\Events\DomainEventDispatcher $securityEvents): mixed
+public function beginAuthentication(?Illuminate\Contracts\Auth\Authenticatable $subject=null, ?string $sessionBinding=null, ?Nvl\Auth\ValueObjects\AuthenticationRequestContext $context=null): Nvl\Auth\ValueObjects\PasskeyCeremonyOptions
 public function beginReauthentication(Illuminate\Contracts\Auth\Authenticatable $subject, Nvl\Auth\ValueObjects\AuthenticationRequestContext $context): Nvl\Auth\ValueObjects\PasskeyCeremonyOptions
 public function beginRegistration(Illuminate\Contracts\Auth\Authenticatable $subject, #[SensitiveParameter()] ?string $grant=null, ?Nvl\Auth\ValueObjects\AuthenticationRequestContext $context=null): Nvl\Auth\ValueObjects\PasskeyCeremonyOptions
-public function finishAuthentication(#[SensitiveParameter()] array $data, ?Nvl\Support\Ownership\ValueObjects\OwnerReference $requestedOwner=null, ?string $sessionBinding=null): array
+public function finishAuthentication(#[SensitiveParameter()] array $data, ?string $sessionBinding=null): array
 @param array<string, mixed> $data
 @return array{subject: SubjectReference, proof: IssuedAuthenticationProof, requestContext: AuthenticationRequestContext}
 resolved @return array{subject: Nvl\Auth\ValueObjects\SubjectReference, proof: Nvl\Auth\ValueObjects\IssuedAuthenticationProof, requestContext: Nvl\Auth\ValueObjects\AuthenticationRequestContext}
@@ -2356,7 +2217,7 @@ public function revoke(Illuminate\Contracts\Auth\Authenticatable $subject, Nvl\A
 
 ```text
 final readonly class Nvl\Auth\Services\AuthPasswords
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\AuthDeliveryContext $deliveryContext, Illuminate\Contracts\Hashing\Hasher $hasher, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\PrincipalAttributeMapper $principalAttributes, Illuminate\Auth\Passwords\PasswordBrokerManager $brokers, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\AuthenticationEligibility $eligibility, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Contracts\PasswordUpdater $passwords, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\PasswordValidationRules $policy, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\PrincipalEmailIdentity $emails, Nvl\Auth\Services\UsableAccountAuthenticationPolicy $nativeRemoval, Nvl\Auth\Contracts\AccountAuthenticationPolicy $removalPolicy): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Illuminate\Contracts\Hashing\Hasher $hasher, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\PrincipalAttributeMapper $principalAttributes, Illuminate\Auth\Passwords\PasswordBrokerManager $brokers, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\AuthenticationEligibility $eligibility, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Contracts\PasswordUpdater $passwords, Nvl\Support\Events\ConnectionCommitCallbacks $eventCommits, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\PasswordValidationRules $policy, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\PrincipalEmailIdentity $emails, Nvl\Auth\Services\UsableAccountAuthenticationPolicy $nativeRemoval, Nvl\Auth\Contracts\AccountAuthenticationPolicy $removalPolicy): mixed
 public function confirm(Illuminate\Contracts\Auth\Authenticatable $subject, #[SensitiveParameter()] array $data, Illuminate\Contracts\Session\Session $session): void
 @param array<string, mixed> $data
 public function remove(Illuminate\Contracts\Auth\Authenticatable $subject, #[SensitiveParameter()] string $recentProof, Nvl\Auth\ValueObjects\AuthenticationRequestContext $context): void
@@ -2601,7 +2462,7 @@ resolved @return Illuminate\Database\Eloquent\Collection<int, Nvl\Auth\Models\Us
 
 ```text
 final readonly class Nvl\Auth\Services\AuthUsers
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\MutationAuthorizer $authorization, Nvl\Auth\Services\UserLocator $users, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Contracts\PrincipalAttributeMapper $attributes, Nvl\Auth\Contracts\PrincipalSessionContainment $sessions, Nvl\Auth\Services\AuthMemberships $owners, Nvl\Auth\Services\AuthOwnershipState $ownershipState, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Services\ManagementAuthorizer $createAuthorization, Nvl\Auth\Services\AuthModelRegistry $models, Illuminate\Contracts\Container\Container $container, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Auth\Services\ManagementAuthorizer $updateAuthorization, Nvl\Auth\Contracts\PasswordUpdater $passwords, Nvl\Auth\Services\PasswordValidationRules $passwordPolicy, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\AuthenticationSessions $browserSessions, Nvl\Auth\Services\PrincipalExtensions $extensions, Nvl\Auth\Pipelines\AuthPipeline $pipeline): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\MutationAuthorizer $authorization, Nvl\Auth\Services\UserLocator $users, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Contracts\PrincipalAttributeMapper $attributes, Nvl\Auth\Contracts\PrincipalSessionContainment $sessions, Nvl\Auth\Services\AuthMemberships $owners, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Services\ManagementAuthorizer $createAuthorization, Nvl\Auth\Services\AuthModelRegistry $models, Illuminate\Contracts\Container\Container $container, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Auth\Services\ManagementAuthorizer $updateAuthorization, Nvl\Auth\Contracts\PasswordUpdater $passwords, Nvl\Auth\Services\PasswordValidationRules $passwordPolicy, Nvl\Support\Auth\CanonicalActorResolver $canonical, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\RecentAuthenticationProofs $recent, Nvl\Auth\Services\AuthenticationSessions $browserSessions, Nvl\Auth\Services\PrincipalExtensions $extensions, Nvl\Auth\Pipelines\AuthPipeline $pipeline): mixed
 public function bulkUpdate(Illuminate\Contracts\Auth\Authenticatable|Nvl\Auth\ValueObjects\SystemMutationContext $authority, Nvl\Auth\Enums\UserBulkOperation $operation, array $userIds): array
 @param list<string> $userIds
 @return array<string, mixed>
@@ -2664,7 +2525,7 @@ resolved @return array{subject: (Illuminate\Database\Eloquent\Model & Illuminate
 
 ```text
 final readonly class Nvl\Auth\Services\AuthenticationSessions
-public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Services\OwnerAuthenticationSelection $ownerSelection, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\SuccessfulLoginMetadataRecorder $loginMetadata, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Services\AuthenticationProofs $proofs, Illuminate\Auth\AuthManager $auth, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\PrincipalAttributeMapper $principalAttributes, Nvl\Auth\Services\StatefulAuthenticationBoundary $boundary, Nvl\Auth\Services\AuthModelRegistry $models, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Services\AuthExecutionContext $execution, Nvl\Auth\Services\AuthSchemaProbes $probes): mixed
+public function __construct(Nvl\Auth\Services\FeatureGate $features, Nvl\Auth\Pipelines\AuthPipeline $pipeline, Nvl\Auth\Contracts\SuccessfulLoginMetadataRecorder $loginMetadata, Nvl\Auth\Contracts\AuthAuditRecorder $audits, Nvl\Auth\Services\AuthOperationBoundary $operations, Nvl\Support\Events\DomainEventDispatcher $domainEvents, Nvl\Auth\Services\AuthenticationProofs $proofs, Illuminate\Auth\AuthManager $auth, Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Contracts\PrincipalAttributeMapper $principalAttributes, Nvl\Auth\Services\StatefulAuthenticationBoundary $boundary, Nvl\Auth\Services\AuthModelRegistry $models, Nvl\Auth\Services\PrincipalSecurity $security, Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Services\AuthExecutionContext $execution, Nvl\Auth\Services\AuthSchemaProbes $probes): mixed
 public function assertCanTransition(?Illuminate\Contracts\Auth\Authenticatable $subject=null): void
 public function completeSecondFactor(#[SensitiveParameter()] array $factorProof, Illuminate\Contracts\Auth\StatefulGuard $guard, Illuminate\Contracts\Session\Session $session): Illuminate\Contracts\Auth\Authenticatable
 @param array{code?: mixed, recoveryCode?: mixed} $factorProof
@@ -2686,20 +2547,9 @@ public function requiresSecondFactor(Illuminate\Contracts\Auth\Authenticatable $
 
 ```text
 final readonly class Nvl\Auth\Services\FeatureGate
-public function __construct(Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Services\FeatureManifest $manifest, Nvl\Auth\Services\AuthOwnershipState $ownership, Nvl\Auth\Services\AuthExecutionContext $execution): mixed
+public function __construct(Nvl\Auth\Services\AuthConfiguration $configuration, Nvl\Auth\Services\FeatureManifest $manifest, Nvl\Auth\Services\AuthExecutionContext $execution): mixed
 public function allows(Nvl\Auth\Enums\AuthFeature $feature, Nvl\Auth\Enums\FeatureOperation $operation): bool
 public function assertAllowed(Nvl\Auth\Enums\AuthFeature $feature, Nvl\Auth\Enums\FeatureOperation $operation): void
-```
-
-## Nvl\Auth\Services\OwnerAuthenticationIntents
-
-```text
-final readonly class Nvl\Auth\Services\OwnerAuthenticationIntents
-public function __construct(Nvl\Auth\Services\SecretHasher $hasher, Nvl\Auth\Services\OpaqueTokenFactory $tokens, Nvl\Ownership\Services\OwnerIdentityResolver $owners, Nvl\Ownership\Contracts\OwnerAvailability $availability, Nvl\Ownership\Services\OwnershipInstallationState $installation, Nvl\Support\Ownership\Contracts\OwnershipReadiness $readiness, Nvl\Auth\Services\AuthConfiguration $configuration): mixed
-public function consume(string $nonce, Nvl\Auth\Enums\OwnerAuthenticationPurpose $purpose, string $sessionBinding, Nvl\Support\Ownership\ValueObjects\OwnerReference $expectedOwner, ?Nvl\Auth\ValueObjects\SubjectReference $subject=null, ?string $provider=null): Nvl\Support\Ownership\ValueObjects\OwnerReference
-public function issue(Nvl\Support\Ownership\ValueObjects\OwnerReference $owner, Nvl\Auth\Enums\OwnerAuthenticationPurpose $purpose, string $sessionBinding, ?Nvl\Auth\ValueObjects\SubjectReference $subject=null, ?string $provider=null, ?string $returnPath=null): array
-@return array{id: string, nonce: string, expiresAt: CarbonImmutable}
-resolved @return array{id: string, nonce: string, expiresAt: Carbon\CarbonImmutable}
 ```
 
 ## Nvl\Auth\Services\PrincipalEmailIdentity
@@ -2771,11 +2621,9 @@ public readonly Nvl\Auth\Enums\AuthMessageType $type
 
 ```text
 final readonly class Nvl\Auth\ValueObjects\AuthEventContext
-public function __construct(Nvl\Support\Ownership\Enums\OwnershipContextMode $mode, ?Nvl\Support\Ownership\ValueObjects\OwnerReference $owner=null): mixed
-public static function capture(Nvl\Support\Ownership\Contracts\OwnershipContext $context): self
+public function __construct(string $scope="central"): mixed
 public static function centralIdentity(): self
-public readonly Nvl\Support\Ownership\Enums\OwnershipContextMode $mode
-public readonly ?Nvl\Support\Ownership\ValueObjects\OwnerReference $owner
+public readonly string $scope
 ```
 
 ## Nvl\Auth\ValueObjects\AuthPipelineContext
@@ -2811,7 +2659,7 @@ public readonly Carbon\CarbonImmutable $verifiedAt
 
 ```text
 final readonly class Nvl\Auth\ValueObjects\AuthenticationRequestContext implements JsonSerializable
-public function __construct(?string $ipAddress=null, ?string $userAgent=null, ?string $requestId=null, ?string $ownerIntentNonce=null, ?string $ownerSessionBinding=null, ?Nvl\Support\Ownership\ValueObjects\OwnerReference $requestedOwner=null, ?Nvl\Auth\Enums\OwnerAuthenticationPurpose $ownerPurpose=null, bool $ownerIntentSubjectBound=false, ?string $ownerProvider=null, ?string $guardName=null, ?string $sessionBinding=null, ?string $tokenNamespace=null, ?string $flowNonce=null, ?string $browserSessionId=null, #[SensitiveParameter()] ?string $browserBinding=null): mixed
+public function __construct(?string $ipAddress=null, ?string $userAgent=null, ?string $requestId=null, ?string $guardName=null, ?string $sessionBinding=null, ?string $tokenNamespace=null, ?string $flowNonce=null, ?string $browserSessionId=null, #[SensitiveParameter()] ?string $browserBinding=null): mixed
 public function __debugInfo(): array
 @return array<string, mixed>
 public function assertBound(Nvl\Auth\Enums\AuthenticationDestination $destination): void
@@ -2827,13 +2675,7 @@ public readonly ?string $browserSessionId
 public readonly ?string $flowNonce
 public readonly ?string $guardName
 public readonly ?string $ipAddress
-public readonly ?string $ownerIntentNonce
-public readonly bool $ownerIntentSubjectBound
-public readonly ?string $ownerProvider
-public readonly ?Nvl\Auth\Enums\OwnerAuthenticationPurpose $ownerPurpose
-public readonly ?string $ownerSessionBinding
 public readonly ?string $requestId
-public readonly ?Nvl\Support\Ownership\ValueObjects\OwnerReference $requestedOwner
 public readonly ?string $sessionBinding
 public readonly ?string $tokenNamespace
 public readonly ?string $userAgent

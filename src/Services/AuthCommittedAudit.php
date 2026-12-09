@@ -11,19 +11,16 @@ use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\AuthAudit;
 use Nvl\Auth\ValueObjects\SubjectReference;
 use Nvl\Support\Events\ConnectionCommitCallbacks;
-use Nvl\Support\Ownership\Contracts\OwnershipContext;
-use Nvl\Support\Ownership\Contracts\OwnershipQueueContext;
-use Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope;
 
 /**
- * Captures native audit ownership while keeping host recorders after the source commit.
+ * Keeps native audits in the owning transaction while deferring host recorders after commit.
  *
  * @internal
  */
 final readonly class AuthCommittedAudit
 {
     /** Create the after-commit audit recorder. */
-    public function __construct(private RecorderContract $recorder, private ConnectionCommitCallbacks $commits, private AuthOwnershipState $state, private OwnershipContext $context, private OwnershipQueueContext $queue) {}
+    public function __construct(private RecorderContract $recorder, private ConnectionCommitCallbacks $commits) {}
 
     /**
      * Retain the source connection callbacks while selecting the caller's recorder.
@@ -32,7 +29,7 @@ final readonly class AuthCommittedAudit
      */
     public function withRecorder(RecorderContract $recorder): self
     {
-        return new self($recorder, $this->commits, $this->state, $this->context, $this->queue);
+        return new self($recorder, $this->commits);
     }
 
     /** @param array<string, mixed> $metadata */
@@ -46,14 +43,8 @@ final readonly class AuthCommittedAudit
 
             return;
         }
-        $envelope = $this->state->configured() ? OwnershipJobEnvelope::capture($this->context) : null;
         $callback = fn () => $this->recorder->record($action, $outcome, $subject, $actor, $clientId, $metadata);
-        $this->commits->afterCommit($connection, function () use ($callback, $envelope): void {
-            if ($envelope !== null) {
-                $this->queue->run($envelope, $callback);
-
-                return;
-            }
+        $this->commits->afterCommit($connection, static function () use ($callback): void {
             $callback();
         });
     }

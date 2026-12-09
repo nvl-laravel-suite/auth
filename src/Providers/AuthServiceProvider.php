@@ -9,7 +9,6 @@ use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Cookie\QueueingFactory;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
 use Nvl\Auth\Adapters\ApiTokens\SanctumApiTokenManager;
@@ -60,8 +59,6 @@ use Nvl\Auth\Enums\AuthFeature;
 use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\Permission;
 use Nvl\Auth\Models\Role;
-use Nvl\Auth\Ownership\AuthAdoptionAdapter;
-use Nvl\Auth\Ownership\AuthResourceRegistrar;
 use Nvl\Auth\Services\AuthAuditRecorder;
 use Nvl\Auth\Services\AuthAuditWriter;
 use Nvl\Auth\Services\AuthConfiguration;
@@ -71,8 +68,6 @@ use Nvl\Auth\Services\AuthenticationSessions;
 use Nvl\Auth\Services\AuthExecutionContext;
 use Nvl\Auth\Services\AuthManagementAbilityCatalog;
 use Nvl\Auth\Services\AuthModelRegistry;
-use Nvl\Auth\Services\AuthOwnerContextParticipant;
-use Nvl\Auth\Services\AuthOwnershipState;
 use Nvl\Auth\Services\AuthRememberCredentials;
 use Nvl\Auth\Services\AuthSchemaManager;
 use Nvl\Auth\Services\AuthSchemaProbes;
@@ -106,12 +101,8 @@ use Nvl\Auth\Services\RejectPrincipalExtensions;
 use Nvl\Auth\Services\RoleTemplateRegistry;
 use Nvl\Auth\Services\UnavailableSocialIdentityProviderFactory;
 use Nvl\Auth\Services\UsableAccountAuthenticationPolicy;
-use Nvl\Ownership\Services\OwnershipAdoptionRegistry;
 use Nvl\Support\Doctor\PackageDoctorContributor;
 use Nvl\Support\Globals\GlobalNames;
-use Nvl\Support\Ownership\Contracts\OwnershipIntegratedProvider;
-use Nvl\Support\Ownership\Services\OwnershipContextParticipants;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Support\Traits\MergesPackageConfiguration;
 use Nvl\Support\Traits\RegistersNamespacedResources;
 use Spatie\Permission\PermissionRegistrar;
@@ -120,7 +111,7 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * Registers the passive package layer and lazy feature integrations.
  */
-final class AuthServiceProvider extends ServiceProvider implements OwnershipIntegratedProvider
+final class AuthServiceProvider extends ServiceProvider
 {
     use MergesPackageConfiguration;
     use RegistersNamespacedResources;
@@ -148,20 +139,7 @@ final class AuthServiceProvider extends ServiceProvider implements OwnershipInte
         $this->app->scoped(AuthExecutionContext::class);
         $this->app->scoped(AuthSchemaProbes::class);
         $this->app->scoped(PrincipalCreationGuard::class);
-        $this->app->scoped(AuthOwnershipState::class);
         $this->app->scoped(RbacPrincipalTracker::class);
-        $this->app->scoped(AuthOwnerContextParticipant::class);
-        $this->app->booted(function (): void {
-            if (config('nvl-auth.enabled', true) === true
-                && config('nvl-auth.ownership.scoped') === true
-                && config('nvl-auth.features.rbac.enabled', true) === true) {
-                $this->app->make(OwnershipContextParticipants::class)->register(AuthOwnerContextParticipant::class);
-            }
-            $this->app->make(AuthResourceRegistrar::class)->register($this->app->make(OwnershipResourceRegistry::class));
-            if ($this->app->bound(OwnershipAdoptionRegistry::class)) {
-                $this->app->make(OwnershipAdoptionRegistry::class)->register('auth', AuthAdoptionAdapter::class);
-            }
-        });
         $this->app->singletonIf(InvitationRecipientProof::class, function (Container $container): InvitationRecipientProof {
             $proof = config('nvl-auth.features.invitations.services.recipient_proof', 'disabled');
             if ($proof === 'disabled') {
@@ -216,11 +194,6 @@ final class AuthServiceProvider extends ServiceProvider implements OwnershipInte
     {
         $this->app->make(GlobalNames::class)->translations('auth', __DIR__.'/../../lang', $this->app->make('translation.loader'));
         $this->publishes([__DIR__.'/../../lang' => lang_path('vendor/nvl-auth')], 'nvl-auth-translations');
-        if (config('nvl-auth.ownership.scoped') === true && $configuration->featureEnabled(AuthFeature::Rbac)) {
-            $principal = $this->app->make(AuthModelRegistry::class)->rbacPrincipalClass();
-            $principal::retrieved(fn (Model $model) => $this->app->make(RbacPrincipalTracker::class)->track($model));
-            $principal::created(fn (Model $model) => $this->app->make(RbacPrincipalTracker::class)->track($model));
-        }
         $this->configureOwnedIdentityStorage();
         $root = dirname(__DIR__, 2);
         $this->publishes([$root.'/config/nvl-auth.php' => config_path('nvl-auth.php')], 'nvl-auth-config');
@@ -259,7 +232,7 @@ final class AuthServiceProvider extends ServiceProvider implements OwnershipInte
         $configuration->set('permission.table_names', ['roles' => $configuration->get('nvl-auth.tables.roles', AuthTables::get(AuthTables::Roles)), 'permissions' => $configuration->get('nvl-auth.tables.permissions', AuthTables::get(AuthTables::Permissions)), 'model_has_permissions' => $configuration->get('nvl-auth.tables.model_has_permissions', AuthTables::get(AuthTables::ModelHasPermissions)), 'model_has_roles' => $configuration->get('nvl-auth.tables.model_has_roles', AuthTables::get(AuthTables::ModelHasRoles)), 'role_has_permissions' => $configuration->get('nvl-auth.tables.role_has_permissions', AuthTables::get(AuthTables::RoleHasPermissions))]);
         $columnNames = $configuration->get('permission.column_names', []);
         $columnNames = is_array($columnNames) ? $columnNames : [];
-        $configuration->set('permission.column_names', array_replace($columnNames, ['role_pivot_key' => 'role_id', 'permission_pivot_key' => 'permission_id', 'model_morph_key' => 'model_id', 'team_foreign_key' => config('nvl-auth.ownership.scoped') === true ? 'owner_scope_key' : (config('permission.column_names.team_foreign_key') ?? 'team_id')]));
+        $configuration->set('permission.column_names', array_replace($columnNames, ['role_pivot_key' => 'role_id', 'permission_pivot_key' => 'permission_id', 'model_morph_key' => 'model_id', 'team_foreign_key' => config('permission.column_names.team_foreign_key') ?? 'team_id']));
         $this->registerPermissionReadiness();
     }
 
@@ -282,7 +255,7 @@ final class AuthServiceProvider extends ServiceProvider implements OwnershipInte
             $registrar = $registrarReference->current();
             if ($registrar instanceof PermissionRegistrar) {
                 $registrar->teams = $teams;
-                $teamKey = config('nvl-auth.ownership.scoped') === true ? 'owner_scope_key' : (config('permission.column_names.team_foreign_key') ?? 'team_id');
+                $teamKey = config('permission.column_names.team_foreign_key') ?? 'team_id';
                 if (! is_string($teamKey) || $teamKey === '') {
                     throw AuthException::invalidConfiguration('Permission team column must be a non-empty string.');
                 }

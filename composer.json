@@ -19,7 +19,7 @@
         "ext-mbstring": "*",
         "laravel/framework": "^13.0",
         "nesbot/carbon": "^2.72 || ^3.0",
-        "nvl/core": "^7.3.0",
+        "nvl/core": "^8.0",
         "php": "^8.4",
         "symfony/http-foundation": "^7.4.19 || ^8.1.7"
     },
@@ -31,7 +31,6 @@
         "laravel/sanctum": "^4.3",
         "laravel/socialite": "^5.29",
         "mockery/mockery": "^1.6",
-        "nvl/ownership": "^7.0",
         "orchestra/testbench": "^11.0",
         "paragonie/constant_time_encoding": "^2.6 || ^3.0",
         "pestphp/pest": "^4.0",
@@ -51,7 +50,6 @@
         "laravel/socialite": "Enables the optional OAuth identity adapter.",
         "nvl/activity": "Can consume the package's after-commit audit and authentication events.",
         "nvl/mail-notifications": "Can consume AuthDeliveryRequested events and deliver the typed payloads.",
-        "nvl/ownership": "Adds optional model-declared ownership, isolation, adoption and captured worker contexts.",
         "paragonie/constant_time_encoding": "Required by the selected WebAuthn passkey adapter.",
         "pragmarx/google2fa": "Enables the audited TOTP engine when selected.",
         "spatie/laravel-permission": "Enables the explicitly selected permission and role adapter.",
@@ -86,7 +84,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "7.x-dev"
+            "dev-main": "8.x-dev"
         },
         "laravel": {
             "providers": [
@@ -125,9 +123,8 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "conflict": {
-        "nvl/activity": "<7.0 || >=8.0",
-        "nvl/mail-notifications": "<7.0 || >=8.0",
-        "nvl/ownership": "<7.0 || >=8.0"
+        "nvl/activity": "<8.0 || >=9.0",
+        "nvl/mail-notifications": "<8.0 || >=9.0"
     },
     "homepage": "https://github.com/nvl-laravel-suite/auth",
     "authors": [

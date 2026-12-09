@@ -43,7 +43,6 @@ use Nvl\Auth\Tests\Fixtures\TestUser;
 use Nvl\Auth\ValueObjects\AuthenticationRequestContext;
 use Nvl\Auth\ValueObjects\ExternalIdentity;
 use Nvl\Auth\ValueObjects\SubjectReference;
-use Nvl\Support\Ownership\ValueObjects\OwnerReference;
 
 it('binds a native password proof to its browser and consumes it only once', function (): void {
     $user = $this->user();
@@ -323,12 +322,12 @@ it('repairs retained challenge storage without deleting business capabilities an
     expect(app(AuthChallenges::class)->consumeMagicLink(['recipient' => 'business@example.test', 'token' => $issued['secret']], 'business-review')->consumed_at)->not->toBeNull();
 });
 
-it('rejects substituted owner context and a resolver returning another proof subject', function (): void {
+it('rejects substituted request context and a resolver returning another proof subject', function (): void {
     $user = $this->user();
     $other = $this->user('other-proof@example.test');
     $context = $this->authenticationContext();
     $proof = app(Authentication::class)->proveCredentials(['identifier' => $user->email, 'password' => 'correct-password'], $context);
-    $forged = new AuthenticationRequestContext(guardName: 'web', sessionBinding: app('session.store')->getId(), requestedOwner: new OwnerReference('company', 'companies', 'int', '7'));
+    $forged = new AuthenticationRequestContext(guardName: 'web', sessionBinding: app('session.store')->getId(), requestId: 'forged-request');
     expect(fn () => app(AuthenticationSessions::class)->establishFromProof($proof->reveal(), auth()->guard('web'), app('session.store'), $forged))->toThrow(AuthException::class);
     $this->app->instance(AuthSubjectResolver::class, new class($other) implements AuthSubjectResolver
     {

@@ -19,7 +19,7 @@ use ReflectionMethod;
 final readonly class EloquentRbacPrincipalAccess implements RbacPrincipalAccess
 {
     /** Create the configured Eloquent RBAC adapter. */
-    public function __construct(private ?AuthModelRegistry $models = null, private ?AuthRbacQueries $queries = null) {}
+    public function __construct(private ?AuthModelRegistry $models = null) {}
 
     /**
      * Resolve the persisted host principal for an instance or identifier, ignoring a caller's unsaved attributes.
@@ -38,9 +38,8 @@ final readonly class EloquentRbacPrincipalAccess implements RbacPrincipalAccess
         if (! $resolved instanceof Authenticatable) {
             throw AuthException::invalidConfiguration('The configured RBAC principal must implement Authenticatable.');
         }
-        $resolved = $this->assertCompatible($resolved);
 
-        return config('nvl-auth.ownership.scoped') === true ? $this->queries()->assertAssignmentPrincipal($resolved) : $resolved;
+        return $this->assertCompatible($resolved);
     }
 
     /**
@@ -128,19 +127,9 @@ final readonly class EloquentRbacPrincipalAccess implements RbacPrincipalAccess
         return ($this->models ?? app(AuthModelRegistry::class))->rbacPrincipalClass();
     }
 
-    private function queries(): AuthRbacQueries
-    {
-        return $this->queries ?? app(AuthRbacQueries::class);
-    }
-
     /** @return Model&Authenticatable */
     private function assignmentPrincipal(Authenticatable $principal): Model
     {
-        $principal = $this->assertCompatible($principal);
-        if (config('nvl-auth.ownership.scoped') === true) {
-            $principal = $this->queries()->assertAssignmentPrincipal($principal);
-        }
-
         return $this->assertCompatible($principal);
     }
 
