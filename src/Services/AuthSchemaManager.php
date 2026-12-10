@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Nvl\Auth\Contracts\AuthSchemaMigration;
 use Nvl\Auth\Definitions\Tables\AuthTables;
 use Nvl\Auth\Enums\AuthFeature;
+use Nvl\Support\Config\PackageStorage;
 use RuntimeException;
 
 /**
@@ -219,9 +220,7 @@ final readonly class AuthSchemaManager
     /** Return the configured package connection name, if any. */
     private function connectionName(): ?string
     {
-        $connection = $this->configuration->get('connection');
-
-        return is_string($connection) && trim($connection) !== '' ? trim($connection) : null;
+        return PackageStorage::connection('auth');
     }
 
     /** Load one bundled schema migration by filename. */

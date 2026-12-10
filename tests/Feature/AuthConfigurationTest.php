@@ -76,6 +76,7 @@ it('rejects an invalid model when its native Auth feature is enabled', function 
         ->toMatchArray(['passed' => false]);
 })->with([
     'native User' => [AuthFeature::PrincipalManagement, 'user'],
+    'native Membership' => [AuthFeature::Memberships, 'membership'],
     'native Role' => [AuthFeature::Rbac, 'role'],
     'native Permission' => [AuthFeature::Rbac, 'permission'],
     'native Sanctum token' => [AuthFeature::ApiTokens, 'personal_access_token'],
@@ -395,4 +396,20 @@ it('reads the retention period from the environment as a strict integer', functi
 
     expect($retentionDays('45'))->toBe(45)
         ->and(fn () => $retentionDays('3O'))->toThrow(AuthException::class, 'cleanup.retention_days');
+});
+
+it('coerces boolean environment flags in nvl-auth config to strict booleans', function (): void {
+    putenv('NVL_AUTH_ENABLED=1');
+    putenv('NVL_AUTH_RBAC_ENABLED=1');
+    putenv('NVL_AUTH_AUDIT_ENABLED=0');
+    try {
+        $loaded = require dirname(__DIR__, 2).'/config/nvl-auth.php';
+        expect($loaded['enabled'])->toBeTrue()
+            ->and($loaded['features']['rbac']['enabled'])->toBeTrue()
+            ->and($loaded['features']['audit']['enabled'])->toBeFalse();
+    } finally {
+        putenv('NVL_AUTH_ENABLED');
+        putenv('NVL_AUTH_RBAC_ENABLED');
+        putenv('NVL_AUTH_AUDIT_ENABLED');
+    }
 });

@@ -137,18 +137,20 @@ public function update(Authenticatable $actor, AuthClient $client, array $data):
 ## AuthMemberships
 
 ```php
-public function enroll(Authenticatable|SystemMutationContext $authority, SubjectReference $subject, array $roles = [], array $permissions = []): OwnerMembership;
-public function setStatus(Authenticatable|SystemMutationContext $authority, Membership|string $membership, MembershipStatus $status, int $expectedRevision): OwnerMembership;
-public function transfer(Authenticatable|SystemMutationContext $authority, Membership|string $membership, string $recipientId, int $expectedRevision): OwnerMembership;
+public function provision(Model $owner, SystemMutationContext $authority, SubjectReference $subject): OwnerMembership;
+public function enroll(Model $owner, Authenticatable|SystemMutationContext $authority, SubjectReference $subject, array $roles = [], array $permissions = []): OwnerMembership;
+public function setStatus(Model $owner, Authenticatable|SystemMutationContext $authority, Membership|string $membership, MembershipStatus $status, int $expectedRevision): OwnerMembership;
+public function transfer(Model $owner, Authenticatable|SystemMutationContext $authority, Membership|string $membership, string $recipientId, int $expectedRevision): OwnerMembership;
 public function assertPrincipalCanBeDisabled(SubjectReference $subject): void;
-public function lock(bool $prepare = false): void;
-public function find(Authenticatable $actor, Membership|string $membership): OwnerMembership;
-public function paginate(Authenticatable $actor, ?string $search = null, ?int $perPage = null): LengthAwarePaginator;
-public function revoke(Authenticatable|SystemMutationContext $authority, Membership|string $membership, int $expectedRevision): OwnerMembership;
-public function own(Authenticatable $subject): Collection;
+public function lock(Model $owner, bool $prepare = false): void;
+public function find(Model $owner, Authenticatable $actor, Membership|string $membership): OwnerMembership;
+public function list(Model $owner, Authenticatable $actor, ?MembershipStatus $status = null): Collection;
+public function paginate(Model $owner, Authenticatable $actor, ?string $search = null, ?int $perPage = null): LengthAwarePaginator;
+public function revoke(Model $owner, Authenticatable|SystemMutationContext $authority, Membership|string $membership, int $expectedRevision): OwnerMembership;
+public function activeForSubject(Authenticatable $subject): Collection;
 ```
 
-Without an explicit `$perPage`, `paginate()` uses `features.memberships.settings.per_page` (default 25); either value is bounded to 1..`maximum_per_page`.
+Every owner-scoped membership operation accepts the owning Eloquent `Model` explicitly (persisted with `owner_type` and `owner_id` in `nvl_auth_memberships`). Without an explicit `$perPage`, `paginate()` uses `features.memberships.settings.per_page` (default 25); either value is bounded to 1..`maximum_per_page`.
 
 ## AuthAuditReader
 

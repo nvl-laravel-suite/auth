@@ -28,7 +28,7 @@ return [
     | Package ingress and storage
     |--------------------------------------------------------------------------
     */
-    'enabled' => env('NVL_AUTH_ENABLED', true),
+    'enabled' => filter_var(env('NVL_AUTH_ENABLED', true), FILTER_VALIDATE_BOOL),
     'connection' => env('NVL_AUTH_DB_CONNECTION'),
     'migrations' => [
         'enabled' => true,
@@ -68,12 +68,12 @@ return [
     */
     'features' => [
         'registration' => [
-            'enabled' => env('NVL_AUTH_REGISTRATION_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_REGISTRATION_ENABLED', false), FILTER_VALIDATE_BOOL),
             'services' => ['admission' => null],
             'settings' => ['mode' => 'closed'],
         ],
         'authentication' => [
-            'enabled' => env('NVL_AUTH_AUTHENTICATION_ENABLED', true),
+            'enabled' => filter_var(env('NVL_AUTH_AUTHENTICATION_ENABLED', true), FILTER_VALIDATE_BOOL),
 
             'services' => [
                 'subject_resolver' => null,
@@ -85,7 +85,7 @@ return [
             'settings' => [],
         ],
         'principal_management' => [
-            'enabled' => env('NVL_AUTH_PRINCIPAL_MANAGEMENT_ENABLED', true),
+            'enabled' => filter_var(env('NVL_AUTH_PRINCIPAL_MANAGEMENT_ENABLED', true), FILTER_VALIDATE_BOOL),
 
             'models' => ['user' => User::class],
             'services' => [
@@ -128,28 +128,28 @@ return [
             'settings' => ['per_page' => 25, 'maximum_per_page' => 100],
         ],
         'password' => [
-            'enabled' => env('NVL_AUTH_PASSWORD_ENABLED', true),
+            'enabled' => filter_var(env('NVL_AUTH_PASSWORD_ENABLED', true), FILTER_VALIDATE_BOOL),
 
             'services' => ['updater' => null, 'policy' => null],
             'settings' => [],
         ],
         'email_verification' => [
-            'enabled' => env('NVL_AUTH_EMAIL_VERIFICATION_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_EMAIL_VERIFICATION_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'settings' => ['ttl_minutes' => 60],
         ],
         'magic_links' => [
-            'enabled' => env('NVL_AUTH_MAGIC_LINKS_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_MAGIC_LINKS_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'settings' => ['ttl_minutes' => 15, 'max_attempts' => 5, 'fallback_code_digits' => 6],
         ],
         'security_codes' => [
-            'enabled' => env('NVL_AUTH_SECURITY_CODES_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_SECURITY_CODES_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'settings' => ['ttl_minutes' => 10, 'digits' => 6, 'max_attempts' => 5],
         ],
         'invitations' => [
-            'enabled' => env('NVL_AUTH_INVITATIONS_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_INVITATIONS_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'services' => [
                 'subject_resolver' => null,
@@ -163,7 +163,7 @@ return [
             ],
         ],
         'totp' => [
-            'enabled' => env('NVL_AUTH_TOTP_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_TOTP_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'settings' => [
                 'issuer' => env('APP_NAME', 'Laravel'),
@@ -175,7 +175,7 @@ return [
             ],
         ],
         'passkeys' => [
-            'enabled' => env('NVL_AUTH_PASSKEYS_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_PASSKEYS_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'services' => ['ceremony' => null],
             'settings' => [
@@ -194,37 +194,37 @@ return [
             ],
         ],
         'recovery_codes' => [
-            'enabled' => env('NVL_AUTH_RECOVERY_CODES_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_RECOVERY_CODES_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'settings' => ['count' => 8, 'length' => 10],
         ],
         'social_identities' => [
-            'enabled' => env('NVL_AUTH_SOCIAL_IDENTITIES_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_SOCIAL_IDENTITIES_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'services' => ['provider_factory' => null],
             'settings' => ['providers' => []],
         ],
         'clients' => [
-            'enabled' => env('NVL_AUTH_CLIENTS_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_CLIENTS_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'settings' => [],
         ],
         'impersonation' => ['enabled' => false, 'services' => ['access' => null], 'settings' => ['duration_seconds' => 900]],
         'managed_sessions' => ['enabled' => false, 'settings' => ['absolute_lifetime_seconds' => 43200, 'admission_integrated' => false]],
         'sessions' => [
-            'enabled' => env('NVL_AUTH_SESSIONS_ENABLED', true),
+            'enabled' => filter_var(env('NVL_AUTH_SESSIONS_ENABLED', true), FILTER_VALIDATE_BOOL),
 
             'settings' => [],
         ],
         'api_tokens' => [
-            'enabled' => env('NVL_AUTH_API_TOKENS_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_API_TOKENS_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'services' => ['manager' => null, 'ability_provider' => null],
             'models' => ['personal_access_token' => PersonalAccessToken::class],
             'settings' => ['abilities' => [], 'namespace' => 'nvl-auth'],
         ],
         'rbac' => [
-            'enabled' => env('NVL_AUTH_RBAC_ENABLED', false),
+            'enabled' => filter_var(env('NVL_AUTH_RBAC_ENABLED', false), FILTER_VALIDATE_BOOL),
 
             'models' => [
                 'role' => Role::class,
@@ -246,7 +246,7 @@ return [
             ],
         ],
         'audit' => [
-            'enabled' => env('NVL_AUTH_AUDIT_ENABLED', true),
+            'enabled' => filter_var(env('NVL_AUTH_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOL),
 
             'services' => ['recorder' => null],
             'settings' => ['capture_ip' => true, 'capture_user_agent' => true],

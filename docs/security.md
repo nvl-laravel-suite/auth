@@ -169,9 +169,9 @@ recheck feature admission, reject expired payloads, and prevent observability
 systems from capturing payload values.
 The value object rejects feature/message pairs outside the package-owned map.
 
-## Native owner boundaries
+## Polymorphic owner memberships
 
-Canonical owners and one-use authentication intents select native owner scope; caller IDs alone never grant admission. Global principals and credentials remain global. RBAC assignments, invitations and package tokens must satisfy current owner/membership rules. OAuth state remains owned by the SDK, and the separate owner intent is single-use, purpose/provider/session-bound. Audit facts and queued delivery capture native immutable ownership context and revalidate at worker entry.
+Global principals and credentials remain global. When `features.memberships` is enabled, `AuthMemberships` scopes every operation to an explicit owning `Model` (`owner_type`, `owner_id`) and enforces a permanent last-owner lock via `nvl_auth_membership_locks`; caller IDs alone never grant admission. OAuth state remains owned by the SDK. Audit facts and queued delivery listeners must revalidate principal and feature availability at execution time.
 
 ## Disablement
 

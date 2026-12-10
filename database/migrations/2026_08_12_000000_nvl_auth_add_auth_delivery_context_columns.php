@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Schema;
 use Nvl\Auth\Contracts\AuthSchemaMigration;
 use Nvl\Auth\Definitions\Tables\AuthTables;
@@ -76,10 +75,6 @@ return new class extends Migration implements AuthSchemaMigration
      */
     private function connectionName(): ?string
     {
-        $connection = Config::get('nvl-auth.connection');
-
-        return is_string($connection) && trim($connection) !== ''
-            ? trim($connection)
-            : null;
+        return PackageStorage::connection('auth');
     }
 };

@@ -362,6 +362,9 @@ final class AuthDoctor
             if ($this->configuration->featureEnabled(AuthFeature::PrincipalManagement) && ! class_exists($models->userClass())) {
                 return false;
             }
+            if ($this->configuration->featureEnabled(AuthFeature::Memberships) && ! class_exists($models->ownerMembershipClass())) {
+                return false;
+            }
             if ($this->configuration->featureEnabled(AuthFeature::Rbac)
                 && (! class_exists($models->roleClass()) || ! class_exists($models->permissionClass()))) {
                 return false;

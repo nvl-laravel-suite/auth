@@ -28,7 +28,7 @@ The local references remain complete after Laravel Boost publication.
 - `AuthChallenges`, `AuthPasswords`, `AuthEmailVerification`, `AuthEmailChanges`: native delivery/proof workflows.
 - `AuthReauthentication`, `AuthSecondFactor`, `AuthPasskeys`, `AuthSocialAuthentication`, `AuthSocialLinks`: account methods and step-up.
 - `AuthTokens`, `AuthBrowserSessions`, `AuthRememberCredentials`, `AuthClients`: token/browser/client authority.
-- `AuthMemberships`, `AuthRoles`, `AuthPermissions`, `AuthRbacReader`: owner membership and permissions.
+- `AuthMemberships`, `AuthRoles`, `AuthPermissions`, `AuthRbacReader`: polymorphic owner memberships (taking an explicit owning `Model $owner`) and permissions.
 - `AuthAccountSecurity`, `AuthAccountRecovery`, `AuthImpersonation`: method inventory, containment and delegated identity.
 - `AuthAuditReader`, `AuthMaintenance`, native feature/doctor/adoption commands: observation and operations.
 

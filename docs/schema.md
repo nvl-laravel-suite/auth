@@ -1,6 +1,6 @@
 # Schema
 
-NVL Auth owns a possible inventory of 22 core and account UUID-first tables (plus 3 optional native ownership tables). Package
+NVL Auth owns a possible inventory of 24 core, account and polymorphic membership UUID-first tables. Package
 migrations are idempotent and create only the tables required by features
 enabled at migration time. Route switches never affect schema selection.
 
@@ -35,6 +35,8 @@ place.
 | `nvl_auth_recovery_codes` | independently consumable recovery codes | purpose-separated one-way hashes |
 | `nvl_auth_social_identities` | provider-to-principal links | provider identity and claims encrypted; blind index hashed |
 | `nvl_auth_audits` | bounded authentication/action facts and payload metadata | IP, UA, and metadata encrypted |
+| `nvl_auth_memberships` | polymorphic owner-to-subject memberships (`owner_type`, `owner_id`, `subject_type`, `subject_id`) | optimistic `revision` and `is_owner` invariant |
+| `nvl_auth_membership_locks` | per-owner row lock for transactional last-owner protection | unique `(owner_type, owner_id)` pair |
 
 Principal management owns Users; password owns reset tokens; RBAC owns its five
 catalog/pivot tables; API tokens own Sanctum tokens; clients own clients and
@@ -67,7 +69,7 @@ declared by the configured User subclass.
 
 ## Connection and table names
 
-All package models and migrations use `nvl-auth.connection` when configured.
+All package models and migrations resolve their connection through `PackageStorage::connection('auth')` (`nvl-auth.connection`, falling back to `nvl-core.connection` when null).
 Choose it before installation and treat it as immutable after data exists.
 Changing the connection or a configured identity/RBAC/token table name requires
 a coordinated schema and data migration, cache rebuild, worker restart, and
@@ -80,9 +82,9 @@ authenticators/social links, used or revoked recovery codes, and ended client
 session correlations. It never deletes Users, active credentials, clients,
 roles, permissions, tokens, or immutable `nvl_auth_audits` facts.
 
-## Optional native ownership schema
+## Polymorphic membership schema
 
-Native adoption adds owner membership, membership-lock and authentication-intent tables, owner reference/scope columns and constrained RBAC pivots. Permissions remain global vocabulary. Credentials and principals remain global identities. Activation requires reviewed native Ownership adoption and readiness. Retired tenant tables are never automatically copied or deleted; keep their migration/data history for a reviewed host migration.
+Enabling `features.memberships.enabled` adds `nvl_auth_memberships` and `nvl_auth_membership_locks` keyed polymorphically by `(owner_type, owner_id)` and `(subject_type, subject_id)`. Permissions remain global vocabulary; credentials and principals remain global identities. Retired tenant tables are never automatically copied or deleted; keep their migration/data history for a reviewed host migration.
 
 ## Mandatory security state installation
 
@@ -93,4 +95,4 @@ The forward migration `2026_10_27_000001_nvl_auth_create_principal_security_stat
 
 ## Account and browser stores
 
-Forward migrations `2026_10_28_000001` through `000004` add `PendingEmailChange`, `BrowserSession`, `RememberCredential` and `Impersonation`. Pending mailbox and browser/remember stores are global identity authority; impersonation captures its admitted owner reference. UUID keys, named constraints, encrypted sensitive values and purpose-separated blind indexes preserve source ownership. Active browser grants are enrolled only by native verified authentication. Do not backfill authority from Laravel session payloads or legacy remember tokens. Pruning removes only terminal/expired rows according to configured retention; immutable audit facts remain.
+Forward migrations `2026_10_28_000001` through `000004` add `PendingEmailChange`, `BrowserSession`, `RememberCredential` and `Impersonation`. Pending mailbox, browser/remember and impersonation stores are global identity authority recording explicit actor and effective subject identities. UUID keys, named constraints, encrypted sensitive values and purpose-separated blind indexes preserve storage integrity. Active browser grants are enrolled only by native verified authentication. Do not backfill authority from Laravel session payloads or legacy remember tokens. Pruning removes only terminal/expired rows according to configured retention; immutable audit facts remain.

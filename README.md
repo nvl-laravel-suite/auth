@@ -1,6 +1,6 @@
 # NVL Auth Light
 
-Auth provides native Laravel service families for authentication, accounts, invitations, challenges, membership and security adapters. Required runtime dependencies are PHP 8.4, Laravel 13, Carbon and NVL Core. NVL Light uses the coordinated 7.x package line.
+Auth provides native Laravel service families for authentication, accounts, invitations, challenges, polymorphic memberships and security adapters. Required runtime dependencies are PHP 8.4, Laravel 13, Carbon and NVL Core. NVL Light uses the coordinated 8.x package line (`^8.0`).
 
 Inject services from `Nvl\Auth\Services`. Inputs are explicit principals, native models, enums, scalar values and validated arrays. Reads return Eloquent models, collections, paginators or shaped arrays. Secret-bearing results retain redacted value objects. There are no operation Actions, execute interfaces, passive package DTOs or package-owned HTTP routes.
 
@@ -51,13 +51,13 @@ For example, a host model can declare `protected $fillable = ['job_title'];`. It
 
 Passkey and second-factor verification retain challenge binding, expiry, replay and attempt/counter checks.
 
-Native Ownership is optional. Declare and adopt the native owner graph before scoped traffic; use canonical owners and explicit membership/system authority. Owner selection proofs bind owner, purpose, browser session, subject when applicable and provider. Successful global authentication does not itself authorize owner entry or create membership. Old NVL Tenancy branches and automatic legacy-schema conversion are retired; retain old data and migration history and perform reviewed native adoption separately.
+Polymorphic owner memberships are opt-in via `features.memberships.enabled` and `AuthMemberships`. Pass the owning Eloquent `Model` explicitly to `provision()`, `enroll()`, `find()`, `list()`, `paginate()`, `setStatus()`, `transfer()`, `revoke()`, and `lock()`; query a principal's active memberships with `activeForSubject()`. Successful global authentication never creates membership or authorizes owner access automatically. Use host policies or Core's lightweight `SoftOwnership` helper for application-level record authorization; multi-tenant `nvl/ownership` and legacy Tenancy bridges were removed in family 8.
 
-Auth sends no mail. Subscribe to `AuthDeliveryRequested` after source commit and transport its explicit immutable payload. Native ownership envelopes capture source facts for queued delivery; worker entry still revalidates owner/actor availability. Secret material stays out of logs and audit metadata. Audit and delivery remain tied to the outer source transaction; committed audit delivery preserves the existing durable retry protocol. A delivery outcome references the original invitation/message pair.
+Auth sends no mail. Subscribe to `AuthDeliveryRequested` after source commit and transport its explicit immutable payload. Secret material stays out of logs and audit metadata. Audit and delivery remain tied to the outer source transaction; committed audit delivery preserves the existing durable retry protocol. A delivery outcome references the original invitation/message pair.
 
 Configure `nvl-auth` deliberately. Host guards and password brokers remain host-owned. Optional Spatie storage adoption is explicit; schema readiness fails closed. Use `nvl:auth:features`, `nvl:auth:configuration`, `nvl:auth:schema` and `nvl:auth:doctor` to inspect the selected native graph. Choose one migration owner and review existing storage before applying schema changes.
 
-See [native PHP API](docs/php-api.md), [upgrade notes](UPGRADING.md), [security](SECURITY.md), and the event definitions in `src/Events`. Tests cover direct native calls plus consumer HTTP, optional engines, native ownership and committed delivery.
+See [native PHP API](docs/php-api.md), [upgrade notes](UPGRADING.md), [security](SECURITY.md), and the event definitions in `src/Events`. Tests cover direct native calls plus consumer HTTP, optional engines, polymorphic memberships and committed delivery.
 
 Authentication requires native proof storage and consistent enrolled MFA across all login methods. Run the forward proof-storage migration and migrate bare-principal completion as described in [upgrade notes](UPGRADING.md).
 

@@ -21,13 +21,13 @@ Use [installation](installation.md) for exact providers/publication/schema/adapt
 | API tokens | `AuthTokens::create`, `all`, `rotate`, `update`, `revoke`, `revokeAll`, `authenticateFromProof`; complete credential auth uses `loginWithToken` |
 | Browser grant management | `AuthBrowserSessions::paginate`, `admit`, `revoke`, `revokeOthers`, `revokeAll`; `AuthRememberCredentials::resume` rotates device proof |
 | Client handoff/session observations | `AuthClients::create`, `update`, `delete`, `setActive`, `find`, `paginate`, `start`, `recordSession`, `touchSession`, `endSession` |
-| Owner membership | `AuthMemberships::provision`, `enroll`, `own`, `find`, `paginate`, `setStatus`, `transfer`, `revoke`; native revision checks |
+| Polymorphic owner membership | `AuthMemberships::provision`, `enroll`, `list`, `find`, `paginate`, `setStatus`, `transfer`, `revoke`, `lock` (each taking an explicit `Model $owner`), and `activeForSubject`; native revision checks |
 | RBAC writes | `AuthRoles` CRUD, duplicate, permission assignment/template application/sync and principal role sync; `AuthPermissions` CRUD, catalog/combined sync, bootstrap and principal permission sync |
 | RBAC reads | `AuthRbacReader` role/permission catalogs, options/suggestions, hierarchy, templates, exact identifier resolution, analytics and name availability |
 | Account method inventory/recovery | `AuthAccountSecurity::state`; separately authorized `AuthAccountRecovery::recover` with complete session/token containment |
 | Impersonation | `AuthImpersonation::start`, `admit`, `stop`, `revoke`; `Adapters\Laravel\LaravelImpersonation` owns temporary guard/session transitions |
 | Audit/retention/adoption | `AuthAuditReader::find` / `paginate`; `AuthMaintenance::prune` / `adoptPrincipals`; feature/schema/doctor commands and `PrincipalEmailIdentityAdoption` |
-| Narrow integrations | `FeatureGate`, `SocialProviderRegistry`, `OwnerAuthenticationIntents`, `AuthOwnerAdmission`, `AuthExecutionContext` and proof/assurance contracts: use their API-defined capability, not a raw-principal login shortcut |
+| Narrow integrations | `FeatureGate`, `SocialProviderRegistry`, `AuthExecutionContext` and proof/assurance contracts: use their API-defined capability, not a raw-principal login shortcut |
 
 ## Host authority, identity and extension choices
 
@@ -35,7 +35,7 @@ Bind `AuthManagementAccess` to actual host permissions. The default Laravel Gate
 
 Configure the host principal provider, `PrincipalAttributeMapper`, narrow `AuthSubjectResolver` / `AuthIdentifierResolver` where needed, `AuthenticationEligibility` and method policies. Native services canonicalize/recheck principals at security boundaries; never pass caller-modified user attributes as policy evidence. Non-Eloquent providers retain their external freshness contract. `PrincipalExtensionMapper` is the explicit seam for application fields; default extension handling rejects unsupported data.
 
-Feature model selections are `features.principal_management.models.user`, `features.rbac.models.role`, `.permission`, `.principal`, `features.api_tokens.models.personal_access_token`, `features.memberships.models.membership`, all below `nvl-auth`. Configure before boot; preserve supported native keys, casts, storage, query/persistence hooks and ownership. RBAC principal is an Eloquent Authenticatable with required Permission methods; the base User has no engine traits. The host decides whether to use the package user as Laravel auth model. Model replacement does not migrate populated principal or permission storage.
+Feature model selections are `features.principal_management.models.user`, `features.rbac.models.role`, `.permission`, `.principal`, `features.api_tokens.models.personal_access_token`, `features.memberships.models.membership`, all below `nvl-auth`. Configure before boot; preserve supported native keys, casts, storage and query/persistence hooks. RBAC principal is an Eloquent Authenticatable with required Permission methods; the base User has no engine traits. The host decides whether to use the package user as Laravel auth model. Model replacement does not migrate populated principal or permission storage.
 
 Install/enable only selected adapters: Sanctum for its token manager, Spatie Permission for RBAC, Socialite for OAuth, Google2FA for TOTP, WebAuthn for passkeys. Disabled paths boot with those engines absent and reject explicitly unavailable operations. Feature names include `registration`, `authentication`, `principal_management`, `memberships`, `password`, `email_verification`, `magic_links`, `security_codes`, `invitations`, `totp`, `passkeys`, `recovery_codes`, `social_identities`, `clients`, `impersonation`, `managed_sessions`, `sessions`, `api_tokens`, `rbac`, `audit`. Enabling a feature does not grant permission or erase existing enrolled factors when later disabled.
 

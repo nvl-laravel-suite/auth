@@ -77,6 +77,6 @@ The manifest and command are intentionally bounded by
 adoptions into a reviewed host migration or raise the limit only for a controlled
 rehearsal and deployment.
 
-## Native ownership after principal adoption
+## Polymorphic memberships after principal adoption
 
-Principal adoption does not infer memberships. Review and adopt the native ownership resources separately, with canonical owners and explicit membership authority. Retired NVL Tenancy table conversion is not supported. Preserve source data and migration history; disabling ownership cannot declassify already partitioned storage.
+Principal adoption does not infer memberships. Provision or enroll owner memberships explicitly via `AuthMemberships` with the owning Eloquent model and explicit management/system authority. Retired NVL Tenancy table conversion is not supported; preserve source data and migration history separately.

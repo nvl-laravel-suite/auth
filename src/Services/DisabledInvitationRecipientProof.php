@@ -10,7 +10,7 @@ use Nvl\Auth\Exceptions\AuthException;
 use Nvl\Auth\Models\Invitation;
 
 /**
- * Refuses tenant invitation acceptance until recipient proof is configured.
+ * Refuses invitation acceptance until recipient proof is configured.
  *
  * @internal
  */
@@ -18,6 +18,6 @@ final readonly class DisabledInvitationRecipientProof implements InvitationRecip
 {
     public function assertMatches(Invitation $invitation, Authenticatable $subject): void
     {
-        throw AuthException::invalidConfiguration('The tenant invitation recipient proof is disabled.');
+        throw AuthException::invalidConfiguration('The invitation recipient proof is disabled.');
     }
 }

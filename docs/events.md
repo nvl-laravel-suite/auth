@@ -1,6 +1,6 @@
 # Auth native events
 
-Event facts publish through the source transaction boundary. AuthDeliveryRequested is a sensitive delivery capability; redact recipient and secret payloads. Its native OwnershipJobEnvelope captures source facts and worker admission revalidates availability. AuthEventContext contains native ownership classification, never actor authority. No legacy event aliases are shipped.
+Event facts publish through the source transaction boundary. `AuthDeliveryRequested` is a sensitive delivery capability; redact recipient and secret payloads and revalidate feature/record availability in queued listeners. `AuthEventContext` carries bounded attribution metadata, never actor authority. No legacy event aliases are shipped.
 
 ## AuthAuditRecorded
 

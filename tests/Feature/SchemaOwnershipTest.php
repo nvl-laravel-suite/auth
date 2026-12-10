@@ -274,3 +274,39 @@ it('rolls back without dropping a configured host table the migration adopted in
         $identity->up();
     }
 });
+
+it('resolves inherited nvl-core.connection in migrations and AuthSchemaManager when nvl-auth.connection is null', function (): void {
+    $previousInvitations = config('nvl-auth.features.invitations.enabled');
+    config()->set('database.connections.auth_inherited', [
+        'driver' => 'sqlite',
+        'database' => ':memory:',
+        'prefix' => '',
+    ]);
+    config()->set('nvl-auth.connection', null);
+    config()->set('nvl-core.connection', 'auth_inherited');
+    config()->set('nvl-auth.features.invitations.enabled', true);
+
+    try {
+        $identity = require dirname(__DIR__, 2).'/database/migrations/2026_08_01_000000_nvl_auth_create_nvl_auth_identity_tables.php';
+        $features = require dirname(__DIR__, 2).'/database/migrations/2026_08_02_000000_nvl_auth_create_nvl_auth_tables.php';
+        $deliveryContext = require dirname(__DIR__, 2).'/database/migrations/2026_08_12_000000_nvl_auth_add_auth_delivery_context_columns.php';
+        $deliveryOutcomes = require dirname(__DIR__, 2).'/database/migrations/2026_08_28_000000_nvl_auth_add_invitation_delivery_outcomes.php';
+
+        $identity->up();
+        $features->up();
+        $deliveryContext->up();
+        $deliveryOutcomes->up();
+
+        expect(Schema::connection('auth_inherited')->hasTable(AuthTables::Users))->toBeTrue()
+            ->and(Schema::connection('auth_inherited')->hasTable(AuthTables::Invitations))->toBeTrue()
+            ->and(Schema::connection('auth_inherited')->hasColumn(AuthTables::Invitations, 'context_hash'))->toBeTrue()
+            ->and(Schema::connection('auth_inherited')->hasColumn(AuthTables::Invitations, 'delivery_status'))->toBeTrue();
+
+        $plan = app(AuthSchemaManager::class)->execute();
+        expect($plan['existing'])->toContain(AuthTables::Users, AuthTables::Invitations);
+    } finally {
+        config()->set('nvl-auth.features.invitations.enabled', $previousInvitations);
+        config()->set('nvl-core.connection', null);
+        DB::purge('auth_inherited');
+    }
+});
